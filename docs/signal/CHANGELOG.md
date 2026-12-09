@@ -27,3 +27,6 @@
 ## 2026-12-09 Final cleanup
 - Root ARCHITECTURE.md: one owner-approved append-only line for signal-ci.yml (legacy test_repo_rules green again). Guard APPEND_ONLY = STATE.md, CHANGELOG.md, ARCHITECTURE.md.
 - signal-ci installs postgresql-client-16 (pg_dump/pg_restore for the backup drill). Playwright audit now also covers the login screen.
+
+## 2026-12-09 CI fix (PR #7)
+- signal-ci install step is runner-resilient: uses pg_dump/pg_restore from PATH when major >= 16, else distro postgresql-client, else official PGDG repo; always ends with a version fail-fast. Lesson L-006 (apt package drift on ubuntu-latest).
