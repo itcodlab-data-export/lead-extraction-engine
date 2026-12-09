@@ -39,8 +39,11 @@ jobs:
         run: python tools/signal/signal_bug_risk_guard.py --base "$BASE" --gate legacy
       - name: "Gate 2 - Doc-Sync (signal code changes need docs/signal STATE, CHANGELOG, SIG_REGISTER)"
         run: python tools/signal/signal_bug_risk_guard.py --base "$BASE" --gate docsync
-      - name: Install isolated Signal deps
-        run: pip install -r signal_platform/requirements.txt -r requirements.txt
+      - name: Install isolated Signal deps + PostgreSQL 16 client (pg_dump/pg_restore for the backup drill)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client-16
+          echo "/usr/lib/postgresql/16/bin" >> "$GITHUB_PATH"
+          pip install -r signal_platform/requirements.txt -r requirements.txt
       - name: "Gate 3 - Real PostgreSQL 16 test suite (no SQLite)"
         run: python -m pytest -q tests/signal --junitxml=signal-junit.xml
       - name: "Gate 4 - Static bug-risk guard (RLS/SQL/UI bans)"

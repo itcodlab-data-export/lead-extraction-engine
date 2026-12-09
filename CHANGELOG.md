@@ -42,3 +42,6 @@ APPROVED-BY-FAIZ: 2026-11-26 PR4 protected files ok
 
 ## 2026-12-09 Signal v2.3 M4 (isolated paths, no legacy change)
 - Added Signal crm/ai/outreach modules, migration 006 and tools/signal/backup_restore.py. Details: docs/signal/CHANGELOG.md.
+
+## 2026-12-09 Signal v2.3 final cleanup (append-only)
+- Root ARCHITECTURE.md got one owner-approved appended line for .github/workflows/signal-ci.yml; no other legacy change.

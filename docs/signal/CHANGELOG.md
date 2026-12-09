@@ -23,3 +23,7 @@
 ## 2026-12-09 M4 phases 2-4 (crm, ai, outreach, backup)
 - migrations_signal/006 (forward) + crm/ (Meta Lead Ads webhook, reverse CAPI), ai/ (105-signal catalog, strict recipe compiler, injection-isolated judge + golden set, SIG-40 learning), outreach/ (write-only mail vault + SPF/DKIM/DMARC, WhatsApp Cloud API + wa.me fallback + opt-in gate, unified DNC), tools/signal/backup_restore.py (AES-256-GCM, fresh-DB restore, tombstone replay).
 - Lessons L-004 (judge delimiter escape), L-005 (write-only column upsert; guard rule writeonly_upsert).
+
+## 2026-12-09 Final cleanup
+- Root ARCHITECTURE.md: one owner-approved append-only line for signal-ci.yml (legacy test_repo_rules green again). Guard APPEND_ONLY = STATE.md, CHANGELOG.md, ARCHITECTURE.md.
+- signal-ci installs postgresql-client-16 (pg_dump/pg_restore for the backup drill). Playwright audit now also covers the login screen.

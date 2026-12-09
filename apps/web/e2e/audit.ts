@@ -14,6 +14,8 @@ export function watchErrors(page: Page) {
 export async function login(page: Page, who: "admin" | "member" | "super") {
   const u = qa.logins[who];
   await page.goto("/login");
+  await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+  await audit(page, "login");
   await page.getByLabel("Workspace ID").fill(u.tenant_id);
   await page.getByLabel("Login").fill(u.login);
   await page.getByLabel("Password").fill(u.password);

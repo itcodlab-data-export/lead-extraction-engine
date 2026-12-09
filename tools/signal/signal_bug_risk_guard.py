@@ -7,7 +7,7 @@ import guard_rules as R
 
 ALLOWED = ("docs/signal/", "migrations_signal/", "signal_platform/", "apps/web/", "tests/signal/", "tools/signal/",
            "deploy/docker-compose.signal.yml", ".github/workflows/signal-ci.yml")
-APPEND_ONLY = ("STATE.md", "CHANGELOG.md")
+APPEND_ONLY = ("STATE.md", "CHANGELOG.md", "ARCHITECTURE.md")   # owner-approved append-only root files
 CODE_ROOTS = ("signal_platform/", "migrations_signal/", "apps/web/src/")
 SCAN_ROOTS = CODE_ROOTS + ("docs/signal/", "tests/signal/", "apps/web/")
 SKIP_PARTS = ("node_modules/", ".next/", "test-results/", "playwright-report/", "__pycache__/")

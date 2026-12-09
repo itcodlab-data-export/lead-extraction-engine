@@ -49,3 +49,8 @@ def test_write_only_upsert_rule():
     sql = 'c.execute("""INSERT INTO mail_vault (a) VALUES (%s)\n ON CONFLICT (tenant_id) DO UPDATE SET a = EXCLUDED.a""")'
     assert "writeonly_upsert" in names(R.code_rules("v.py", sql))
     assert not R.code_rules("v.py", 'c.execute("UPDATE mail_vault SET a = %s WHERE tenant_id = %s")')
+
+def test_root_append_only_files_are_exactly_the_approved_three():
+    import signal_bug_risk_guard as G
+    assert G.APPEND_ONLY == ("STATE.md", "CHANGELOG.md", "ARCHITECTURE.md")
+    assert not any(p.startswith(("core/", "sources/", "main.py", "config.py", "tools/check_pr_rules.py")) for p in G.ALLOWED)
