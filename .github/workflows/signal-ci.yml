@@ -1,0 +1,58 @@
+name: signal-ci
+# The Signal v2.3 - 5 gates. Isolated from the legacy cron (run2.yml) and legacy ci.yml.
+on:
+  pull_request:
+  push:
+    branches: [main, "feat/the-signal-*"]
+permissions:
+  contents: read
+jobs:
+  gates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust   # ephemeral CI container only; Signal roles get runtime-generated passwords
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+      redis:
+        image: redis:7
+        ports: ["6379:6379"]
+    env:
+      SIGNAL_TESTS: "1"
+      SIGNAL_TEST_ADMIN_DSN: "host=localhost port=5432 user=postgres dbname=postgres"
+      SIGNAL_TEST_HOST: localhost
+      SIGNAL_REDIS_URL: "redis://localhost:6379/15"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Base ref
+        run: echo "BASE=origin/${{ github.base_ref || 'main' }}" >> "$GITHUB_ENV"
+      - name: "Gate 1 - Legacy Boundary (0 legacy files touched; root STATE.md/CHANGELOG.md append-only)"
+        run: python tools/signal/signal_bug_risk_guard.py --base "$BASE" --gate legacy
+      - name: "Gate 2 - Doc-Sync (signal code changes need docs/signal STATE, CHANGELOG, SIG_REGISTER)"
+        run: python tools/signal/signal_bug_risk_guard.py --base "$BASE" --gate docsync
+      - name: Install isolated Signal deps
+        run: pip install -r signal_platform/requirements.txt -r requirements.txt
+      - name: "Gate 3 - Real PostgreSQL 16 test suite (no SQLite)"
+        run: python -m pytest -q tests/signal --junitxml=signal-junit.xml
+      - name: "Gate 4 - Static bug-risk guard (RLS/SQL/UI bans)"
+        run: python tools/signal/signal_bug_risk_guard.py --base "$BASE" --gate static
+      - name: "Gate 5 - Zero-Secret and Zero-PII scan"
+        run: |
+          python tools/signal/signal_bug_risk_guard.py --base "$BASE" --gate secrets
+          python tools/signal/signal_bug_risk_guard.py --base "$BASE" --gate pii
+      - name: Upload test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: signal-test-evidence
+          path: signal-junit.xml
+          if-no-files-found: ignore

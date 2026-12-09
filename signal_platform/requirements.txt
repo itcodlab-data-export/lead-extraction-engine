@@ -1,0 +1,14 @@
+fastapi==0.165.2
+starlette==1.7.0
+uvicorn==0.54.0
+pydantic==2.13.5
+psycopg[binary]==3.3.10
+redis==8.2.0
+PyJWT==2.15.0
+cryptography==50.0.1
+httpx==0.29.0
+openpyxl==3.1.5
+dnspython==2.7.0
+pytest==9.1.1
+pytest-timeout
+ruff

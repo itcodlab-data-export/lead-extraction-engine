@@ -1,0 +1,32 @@
+# The Signal v2.3 - local/staging helper: PostgreSQL 16 + Redis 7 + egress-drop worker network.
+# Usage: SIGNAL_PG_PASSWORD=<generate locally> docker compose -f deploy/docker-compose.signal.yml up -d
+# No secrets in this file; the password comes from your shell env.
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${SIGNAL_PG_PASSWORD:?set SIGNAL_PG_PASSWORD in your shell}
+      POSTGRES_DB: signal
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: ["signal_pg:/var/lib/postgresql/data"]
+    networks: [signal_internal]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 5s
+      retries: 20
+  redis:
+    image: redis:7
+    command: ["redis-server", "--appendonly", "yes"]
+    ports: ["127.0.0.1:6379:6379"]
+    networks: [signal_internal]
+  # Template: workers that must NOT reach the internet or private ranges directly.
+  # Attach scraping workers to signal_egress_proxy only; the proxy enforces the SSRF allow-list.
+  # signal_internal is `internal: true` => no default route out (egress drop).
+networks:
+  signal_internal:
+    internal: true
+  signal_egress_proxy:
+    driver: bridge
+volumes:
+  signal_pg: {}
