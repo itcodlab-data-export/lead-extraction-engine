@@ -1,17 +1,23 @@
 "use client";
 import { useState } from "react";
+import { Megaphone } from "lucide-react";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 import { fmtDate, fmtNum } from "@/lib/utils";
 import { PageHeader, ErrorNote } from "@/components/shell/page-header";
 import { useSession } from "@/components/shell/session";
-import { Card } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
+import { Stat } from "@/components/ui/stat";
+import { GlassEmptyState } from "@/components/ui/glass-empty-state";
 import { CampaignBuilder } from "./builder";
 import { CampaignDetail } from "./detail";
+
+const RUNNING = new Set(["VALIDATING", "RESERVED", "RUNNING", "FINALIZING", "PAUSE_REQUESTED", "PAUSED"]);
+const DONE = new Set(["SUCCEEDED", "PARTIAL_SUCCESS"]);
 
 export default function CampaignsPage() {
   const me = useSession();
@@ -21,11 +27,23 @@ export default function CampaignsPage() {
   const [open, setOpen] = useState(false);
   const [sel, setSel] = useState<string | null>(null);
   const canEdit = me?.role !== "MEMBER";
+  const rows = list.data ?? [];
+  const queued = rows.filter((c) => c.state === "CREATED" || c.state === "QUEUED").length;
+  const active = rows.filter((c) => RUNNING.has(c.state)).length;
+  const done = rows.filter((c) => DONE.has(c.state)).length;
   return (
     <>
       <PageHeader title="Campaigns" subtitle="Live telemetry for every signal run"
         actions={canEdit ? <Button onClick={() => setOpen(true)}>New campaign</Button> : undefined} />
       <ErrorNote error={list.error} />
+      <Card className="mb-5">
+        <CardContent className="grid grid-cols-2 gap-6 pt-6 sm:grid-cols-4">
+          <Stat label="Total" value={fmtNum(rows.length)} />
+          <Stat label="Queued" value={fmtNum(queued)} />
+          <Stat label="Active" value={fmtNum(active)} />
+          <Stat label="Completed" value={fmtNum(done)} />
+        </CardContent>
+      </Card>
       <Card>
         <Table>
           <THead><TR><TH>Name</TH><TH>State</TH><TH>Mode</TH><TH className="text-right">Accepted</TH><TH className="text-right">Rejected</TH><TH className="text-right">DLQ</TH><TH>Sources</TH><TH>Created</TH></TR></THead>
@@ -38,7 +56,7 @@ export default function CampaignsPage() {
                 <TD className="num whitespace-nowrap text-[13px] text-ink-2">{fmtDate(c.created_at)}</TD>
               </TR>
             ))}
-            {!list.loading && !list.data?.length ? <TR><TD colSpan={8} className="py-10 text-center text-ink-3">No campaigns yet.</TD></TR> : null}
+            {!list.loading && !list.data?.length ? <TR><TD colSpan={8} className="p-0"><GlassEmptyState icon={Megaphone} title="No campaigns yet" hint="Create your first campaign to start a signal run." ctaLabel={canEdit ? undefined : "Open Settings"} ctaHref={canEdit ? undefined : "/settings"} /></TD></TR> : null}
           </TBody>
         </Table>
       </Card>

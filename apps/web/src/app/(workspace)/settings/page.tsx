@@ -32,16 +32,14 @@ export default function SettingsPage() {
       <ErrorNote error={bl.error ?? conns.error} />
       <Card className="mb-6">
         <CardHeader><div><CardTitle>Sources</CardTitle><CardDescription>Only enabled sources can be used in campaigns.</CardDescription></div></CardHeader>
-        <CardContent>
-          <ul className="divide-y divide-hairline">
-            {(conns.data ?? []).map((c) => (
-              <li key={c.name} className="flex items-center justify-between gap-3 py-3">
-                <div className="min-w-0"><div className="text-[14px] font-medium capitalize text-ink">{c.name.replace(/_/g, " ")}</div>
-                  <div className="text-[12px] text-ink-3">{c.signal.replace(/_/g, " ")}{c.missing_credentials.length ? " · needs server credentials" : ""}</div></div>
-                <Button size="sm" variant={c.enabled ? "secondary" : "primary"} disabled={!admin || c.missing_credentials.length > 0}
-                  onClick={async () => { await api.toggleConnector(c.name, !c.enabled); conns.reload(); }}>{c.enabled ? "Turn off" : "Turn on"}</Button>
-              </li>))}
-          </ul>
+        <CardContent className="grid gap-3 sm:grid-cols-2">
+          {(conns.data ?? []).map((c) => (
+            <div key={c.name} className="glass-tile flex items-center justify-between gap-3 p-4">
+              <div className="min-w-0"><div className="text-[14px] font-medium capitalize text-ink">{c.name.replace(/_/g, " ")}</div>
+                <div className="text-[12px] text-ink-3">{c.signal.replace(/_/g, " ")}{c.missing_credentials.length ? " · needs server credentials" : ""}</div></div>
+              <Button size="sm" variant={c.enabled ? "secondary" : "primary"} disabled={!admin || c.missing_credentials.length > 0}
+                onClick={async () => { await api.toggleConnector(c.name, !c.enabled); conns.reload(); }}>{c.enabled ? "Turn off" : "Turn on"}</Button>
+            </div>))}
         </CardContent>
       </Card>
       <Card>

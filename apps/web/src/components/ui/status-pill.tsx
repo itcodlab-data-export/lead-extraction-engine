@@ -5,7 +5,7 @@ const TONE: Record<string, "neutral" | "blue" | "green" | "amber" | "red"> = {
   PAUSED: "amber", FINALIZING: "blue", SUCCEEDED: "green", PARTIAL_SUCCESS: "amber", FAILED: "red", STALE_WORKER: "amber",
   BLOCKED_SOURCE: "red", CANCELLED: "neutral", NEEDS_REVIEW: "amber",
 };
-const DOT = { neutral: "#86868B", blue: "#0071E3", green: "#34C759", amber: "#FF9F0A", red: "#FF3B30" };
+const DOT = { neutral: "#6B7280", blue: "#0071E3", green: "#10B981", amber: "#F59E0B", red: "#EF4444" };
 
 /** Calm static status pill for the 15 campaign states. Never animated. */
 export function StatusPill({ state }: { state: string }) {

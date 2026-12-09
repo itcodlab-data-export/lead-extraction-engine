@@ -19,7 +19,8 @@ export default function LoginPage() {
   };
   return (
     <div className="flex min-h-screen items-center justify-center px-4">
-      <div className="w-full max-w-[400px]">
+      <div className="ambient-wash" aria-hidden />
+      <div className="w-full max-w-[440px]">
         <h1 className="mb-1 text-center text-[32px] font-semibold tracking-[-0.025em] text-ink">The Signal</h1>
         <p className="mb-8 text-center text-[15px] text-ink-2">Sign in to your workspace</p>
         <Card>

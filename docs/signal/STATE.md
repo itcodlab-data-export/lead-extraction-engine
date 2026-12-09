@@ -1,9 +1,9 @@
 # The Signal v2.3 - STATE
 
-Branch: `feat/the-signal-v23` (local; owner pushes). Updated: 2026-12-09 (UTC).
+Branch: `feat/the-signal-v23` (M0-M4, merged via PR #7) then `fix/signal-v23-requests-dep` (merged via PR #8); this UI work is on `feat/signal-v23-glassmorphic-bento-ui`. Updated: 2026-12-10 (UTC).
 
 ## Phase
-Milestone 0 DONE. Milestone 1 DONE. Milestone 2 DONE. Milestone 3 DONE. Milestone 4 DONE (Meta Lead Ads webhook, reverse CAPI, 105-signal catalog, recipe compiler, isolated intent judge, SIG-40 learning, mail vault, WhatsApp, unified DNC, AES-256-GCM backup/restore/tombstone drill). All 40 SIGs built locally; live credentials + deploy + load/soak = HITL.
+Milestone 0 DONE. Milestone 1 DONE. Milestone 2 DONE. Milestone 3 DONE. Milestone 4 DONE (Meta Lead Ads webhook, reverse CAPI, 105-signal catalog, recipe compiler, isolated intent judge, SIG-40 learning, mail vault, WhatsApp, unified DNC, AES-256-GCM backup/restore/tombstone drill). Live deploy reached (Vercel + Render), first tenant bootstrapped, owner logged in. Glassmorphic Bento UI redesign (apps/web only) DONE locally - see CHANGELOG 2026-12-10. Load/soak tests = HITL.
 
 ## Active blockers
 - Canonical spec: owner's PDF `The_Signal_v2.3___Master_Execution_Prompt.pdf` (2026-12-09).
@@ -15,4 +15,4 @@ Milestone 0 DONE. Milestone 1 DONE. Milestone 2 DONE. Milestone 3 DONE. Mileston
 - B5 RESOLVED 2026-12-10: first live Render deploy crashed (missing `requests` dep in signal_platform/requirements.txt). Fixed and verified locally (clean venv import OK, legacy pytest 58/58); fix pushed on branch, owner merge pending (see Exact next action).
 
 ## Exact next action
-Owner: merge the deploy-fix PR (adds `requests` to signal_platform/requirements.txt) once CI is green, so Render's next auto-deploy picks it up; then plug live env vars (see the final delivery report HITL checklist); then staging deploy + load/soak tests before any production claim.
+Deploy-fix PR #8 merged, Render redeployed. Glassmorphic Bento UI (apps/web only, branch `feat/signal-v23-glassmorphic-bento-ui`) built and locally verified 2026-12-10 - owner to review/merge the PR once opened. Remaining HITL items unchanged: live env vars for unconfigured integrations (see docs/signal/CHANGELOG.md 2026-12-10 entries for exact non-secret names), then load/soak tests before any production claim.

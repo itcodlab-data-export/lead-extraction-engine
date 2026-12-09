@@ -1,71 +1,104 @@
 "use client";
 import Link from "next/link";
+import { Megaphone, Sheet as SheetIcon, Zap } from "lucide-react";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
-import { fmtNum } from "@/lib/utils";
+import { fmtNum, fmtRelative } from "@/lib/utils";
 import { PageHeader, ErrorNote } from "@/components/shell/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
-import { Stat } from "@/components/ui/stat";
 import { Skeleton } from "@/components/ui/skeleton";
-import { StatusPill } from "@/components/ui/status-pill";
 import { Button } from "@/components/ui/button";
+import { CurvedArcMeter, type ArcNode } from "@/components/ui/curved-arc-meter";
+import { FolderFlowStrip } from "@/components/ui/folder-flow-strip";
+import { CapsuleBarChart } from "@/components/ui/capsule-bar-chart";
+import { SemiCircleGauge } from "@/components/ui/semi-circle-gauge";
+import { MicroTileHeatmap } from "@/components/ui/micro-tile-heatmap";
+import { CompactStatusRow } from "@/components/ui/compact-status-row";
+import { GlassEmptyState } from "@/components/ui/glass-empty-state";
+
+function toWeekGrid(series: { day: string; accepted: number }[]) {
+  const DOW = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  const weeks = Math.max(1, Math.ceil(series.length / 7));
+  return DOW.map((label, r) => ({ label, values: Array.from({ length: weeks }, (_, c) => series[c * 7 + r]?.accepted ?? 0) }));
+}
 
 export default function OverviewPage() {
   const ov = useApi(api.overview);
   const camps = useApi(api.campaigns);
+  const ins = useApi(api.insights);
   const o = ov.data;
-  const total = o ? Math.max(o.credits.balance, 1) : 1;
+  const stages = ins.data?.stages ?? [];
+  const stageTotal = stages.reduce((s, x) => s + x.n, 0) || 1;
+  const lost = stages.find((s) => s.stage === "Lost")?.n ?? 0;
+  const healthPct = stageTotal ? Math.round(((stageTotal - lost) / stageTotal) * 100) : 0;
+  const nodes: ArcNode[] = stages.slice(0, 4).map((s, i) => ({ label: s.stage, value: fmtNum(s.n), side: i % 2 === 0 ? "left" : "right" }));
+  const series = ins.data?.series ?? [];
+  const last7 = series.slice(-7).map((s) => ({ label: s.day.slice(8), value: s.accepted }));
+  const weekSum = series.slice(-7).reduce((s, x) => s + x.accepted, 0);
+  const grid = toWeekGrid(series);
+  const used = o ? Math.max(0, o.credits.balance - o.credits.available) : 0;
   return (
     <>
       <PageHeader title="Overview" subtitle={o ? `${o.workspace ?? "Workspace"} · ${o.industry?.replace(/_/g, " ") ?? ""}` : undefined}
         actions={<Button asChild><Link href="/campaigns">New campaign</Link></Button>} />
-      <ErrorNote error={ov.error} />
-      <Card className="mb-6" data-testid="credit-bar">
-        <CardHeader><div><CardTitle>Credits</CardTitle><CardDescription>One credit per delivered lead. Rejected and skipped items cost nothing.</CardDescription></div></CardHeader>
-        <CardContent>
-          {o ? (
-            <>
-              <div className="grid grid-cols-2 gap-6 sm:grid-cols-3">
-                <Stat label="Available" value={fmtNum(o.credits.available)} />
-                <Stat label="Reserved" value={fmtNum(o.credits.reserved)} hint="Held by running campaigns" />
-                <Stat label="Balance" value={fmtNum(o.credits.balance)} className="hidden sm:block" />
-              </div>
-              <div className="mt-5 flex h-2 w-full overflow-hidden rounded-full bg-hairline" aria-label="Available versus reserved credits">
-                <div className="h-full bg-primary" style={{ width: `${(o.credits.available / total) * 100}%` }} />
-                <div className="h-full bg-[#0071E3]/30" style={{ width: `${(o.credits.reserved / total) * 100}%` }} />
-              </div>
-            </>
-          ) : <Skeleton className="h-24" />}
-        </CardContent>
-      </Card>
-      <div className="mb-6 grid gap-6 md:grid-cols-3">
-        <Card><CardContent className="pt-6"><Stat label="Active campaigns" value={o ? fmtNum(o.active_campaigns) : "—"} hint={o ? `Limit ${o.quota.max_concurrent_campaigns} at a time` : undefined} /></CardContent></Card>
-        <Card><CardContent className="pt-6"><Stat label="0-credit skips (30 days)" value={o ? fmtNum(o.zero_credit_skips_30d) : "—"} hint="Leads held by 30-day exclusivity or already delivered" /></CardContent></Card>
+      <ErrorNote error={ov.error ?? ins.error} />
+      <div className="grid gap-5 lg:grid-cols-3">
+        <Card className="lg:col-span-1">
+          <CardHeader><div><CardTitle>Lead Pipeline Health</CardTitle><CardDescription>Share of leads still active across your stages.</CardDescription></div></CardHeader>
+          <CardContent>{ins.data ? <CurvedArcMeter percent={healthPct} metric={`${healthPct}%`} caption="Pipeline health" nodes={nodes} /> : <Skeleton className="h-[150px]" />}</CardContent>
+        </Card>
+        <Card className="lg:col-span-2">
+          <CardHeader><div><CardTitle>Credits &amp; Lead Flow</CardTitle><CardDescription>Allocated balance moving to available and used credits.</CardDescription></div></CardHeader>
+          <CardContent>{o ? (
+            <FolderFlowStrip
+              left={{ label: "Allocated", value: fmtNum(o.credits.balance), hint: `${fmtNum(o.credits.balance)} total` }}
+              center={{ label: "Available Credits", value: fmtNum(o.credits.available), hint: `${fmtNum(o.credits.available)} available` }}
+              right={{ label: "Used", value: fmtNum(used), hint: `${fmtNum(used)} used` }} />
+          ) : <Skeleton className="h-28" />}</CardContent>
+        </Card>
+      </div>
+      <div className="mt-5 grid gap-5 lg:grid-cols-3">
         <Card>
-          <CardContent className="pt-6">
-            <Stat label="Used today" value={o ? `${fmtNum(o.quota.consumed_today)} / ${fmtNum(o.quota.daily_credit_cap)}` : "—"} hint={o ? `${o.quota.tier.toLowerCase()} plan` : undefined} />
-            {o ? <Progress className="mt-4" label="Daily quota used" value={(o.quota.consumed_today / Math.max(o.quota.daily_credit_cap, 1)) * 100} /> : null}
+          <CardHeader><div><CardTitle>Delivery Throughput</CardTitle><CardDescription>Accepted leads, last 7 days</CardDescription></div></CardHeader>
+          <CardContent>{ins.data ? (last7.length ? <CapsuleBarChart bars={last7} /> : <GlassEmptyState icon={Zap} title="No deliveries yet" hint="Run a campaign to see daily throughput here." ctaLabel="Open Campaigns" ctaHref="/campaigns" />) : <Skeleton className="h-32" />}</CardContent>
+        </Card>
+        <Card>
+          <CardHeader><div><CardTitle>Monthly Quota</CardTitle><CardDescription>Daily credit cap usage</CardDescription></div></CardHeader>
+          <CardContent>{o ? (
+            <SemiCircleGauge percent={(o.quota.consumed_today / Math.max(o.quota.daily_credit_cap, 1)) * 100}
+              metric={fmtNum(o.quota.consumed_today)} caption={`of ${fmtNum(o.quota.daily_credit_cap)} daily cap`}
+              footer={[{ label: "Today", value: fmtNum(o.quota.consumed_today) }, { label: "This week", value: fmtNum(weekSum) }, { label: "Active", value: `${o.active_campaigns}/${o.quota.max_concurrent_campaigns}` }]} />
+          ) : <Skeleton className="h-28" />}</CardContent>
+        </Card>
+        <Card>
+          <CardHeader><div><CardTitle>Activity Heatmap</CardTitle><CardDescription>Accepted leads by day</CardDescription></div></CardHeader>
+          <CardContent>{ins.data ? <MicroTileHeatmap rows={grid} cols={grid[0]?.values.map((_, i) => `W${i + 1}`) ?? []} /> : <Skeleton className="h-32" />}</CardContent>
+        </Card>
+      </div>
+      <div className="mt-5 grid gap-5 lg:grid-cols-3">
+        <Card className="lg:col-span-1">
+          <CardHeader><div><CardTitle>Quick Actions</CardTitle><CardDescription>Keep signals moving</CardDescription></div></CardHeader>
+          <CardContent className="flex flex-col gap-2">
+            <Button asChild variant="secondary" className="justify-start"><Link href="/campaigns"><Megaphone strokeWidth={1.5} />Open Campaigns</Link></Button>
+            <Button asChild variant="secondary" className="justify-start"><Link href="/integrations"><SheetIcon strokeWidth={1.5} />Connect Sheets</Link></Button>
+            <Button asChild variant="secondary" className="justify-start"><Link href="/settings"><Zap strokeWidth={1.5} />Configure lead source →</Link></Button>
+          </CardContent>
+        </Card>
+        <Card className="lg:col-span-2">
+          <CardHeader><div><CardTitle>Recent runs &amp; syncs</CardTitle><CardDescription>Live state of your latest campaigns</CardDescription></div>
+            <Button variant="link" asChild><Link href="/campaigns">View all</Link></Button></CardHeader>
+          <CardContent className="flex flex-col gap-1">
+            {camps.data?.length ? camps.data.slice(0, 6).map((c) => {
+              const total = c.accepted + c.rejected + c.dlq;
+              return (
+                <CompactStatusRow key={c.id} icon={Megaphone} title={c.name}
+                  meta={`${fmtNum(c.accepted)} accepted · ${fmtNum(c.rejected)} rejected`}
+                  health={total ? (c.accepted / total) * 100 : 0} timestamp={fmtRelative(c.created_at)} />
+              );
+            }) : <GlassEmptyState icon={Megaphone} title={camps.loading ? "Loading…" : "No campaigns yet"} hint="Start a campaign to see live runs and syncs here." ctaLabel="New campaign" ctaHref="/campaigns" />}
           </CardContent>
         </Card>
       </div>
-      <Card>
-        <CardHeader><div><CardTitle>Recent campaigns</CardTitle><CardDescription>Live state of your latest runs</CardDescription></div>
-          <Button variant="link" asChild><Link href="/campaigns">View all</Link></Button></CardHeader>
-        <CardContent>
-          {camps.data?.length ? (
-            <ul className="divide-y divide-hairline">
-              {camps.data.slice(0, 5).map((c) => (
-                <li key={c.id} className="flex items-center justify-between gap-4 py-3">
-                  <div className="min-w-0"><div className="truncate text-[14px] font-medium text-ink">{c.name}</div>
-                    <div className="num text-[12px] text-ink-3">{fmtNum(c.accepted)} accepted · {fmtNum(c.rejected)} rejected</div></div>
-                  <StatusPill state={c.state} />
-                </li>
-              ))}
-            </ul>
-          ) : <p className="py-6 text-center text-[14px] text-ink-3">{camps.loading ? "Loading…" : "No campaigns yet."}</p>}
-        </CardContent>
-      </Card>
     </>
   );
 }
