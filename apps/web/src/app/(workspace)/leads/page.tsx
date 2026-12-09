@@ -1,7 +1,8 @@
 "use client";
 import { useMemo, useState } from "react";
 import { createColumnHelper, flexRender, getCoreRowModel, useReactTable, type SortingState } from "@tanstack/react-table";
-import { ArrowDown, ArrowUp } from "lucide-react";
+import { ArrowDown, ArrowUp, Table2 } from "lucide-react";
+import { GlassEmptyState } from "@/components/ui/glass-empty-state";
 import { api, type Lead } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 import { fmtDate, fmtNum } from "@/lib/utils";
@@ -22,6 +23,7 @@ const STAGE_TONE: Record<string, "neutral" | "blue" | "green" | "amber" | "red">
 
 export default function LeadsPage() {
   const me = useSession();
+  const stages = useApi(api.insights);
   const [stage, setStage] = useState("All");
   const [q, setQ] = useState("");
   const [query, setQuery] = useState("");
@@ -48,6 +50,15 @@ export default function LeadsPage() {
     <>
       <PageHeader title="Leads" subtitle={`${fmtNum(data.data?.total)} people in your CRM`} />
       <ErrorNote error={data.error} />
+      {stages.data?.stages.length ? (
+        <div className="mb-5 flex flex-wrap gap-2">
+          {stages.data.stages.map((s) => (
+            <span key={s.stage} className="glass-tile flex items-center gap-1.5 px-3 py-1.5 text-[12px]">
+              <span className="text-ink-3">{s.stage}</span><span className="num font-semibold text-ink">{fmtNum(s.n)}</span>
+            </span>
+          ))}
+        </div>
+      ) : null}
       <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <Tabs value={stage} onValueChange={(v) => { setStage(v); setPage(1); }}>
           <TabsList>{["All", ...STAGES].map((x) => <TabsTrigger key={x} value={x}>{x}</TabsTrigger>)}</TabsList>
@@ -75,7 +86,7 @@ export default function LeadsPage() {
               <TR key={r.id} data-testid="lead-row" className="cursor-pointer hover:bg-canvas" onClick={() => setSel(r.original.id)}>
                 {r.getVisibleCells().map((c) => <TD key={c.id} className={(c.column.columnDef.meta as { wide?: boolean } | undefined)?.wide ? "hidden md:table-cell" : undefined}>{flexRender(c.column.columnDef.cell, c.getContext())}</TD>)}
               </TR>))}
-            {!data.loading && !data.data?.items.length ? <TR><TD colSpan={6} className="py-10 text-center text-ink-3">No leads match.</TD></TR> : null}
+            {!data.loading && !data.data?.items.length ? <TR><TD colSpan={6} className="p-0"><GlassEmptyState icon={Table2} title="No leads match" hint="Try a different stage or search term." /></TD></TR> : null}
           </TBody>
         </Table>
         <div className="flex items-center justify-between border-t border-hairline px-4 py-3 text-[13px] text-ink-2">

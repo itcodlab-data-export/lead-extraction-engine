@@ -12,7 +12,7 @@ export function DialogContent({ className, children, title, description, ...p }:
   return (
     <D.Portal>
       <D.Overlay className="fixed inset-0 z-40 bg-black/20 backdrop-blur-[2px]" />
-      <D.Content className={cn("fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100vw-32px)] max-w-[480px] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-[16px] border border-hairline bg-surface p-6 shadow-[0_20px_60px_rgba(0,0,0,0.12)]", className)} {...p}>
+      <D.Content className={cn("glass-card fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100vw-32px)] max-w-[480px] -translate-x-1/2 -translate-y-1/2 overflow-y-auto p-6 shadow-[0_20px_60px_rgba(17,24,39,0.14)]", className)} {...p}>
         <div className="mb-5 flex items-start justify-between gap-4">
           <div>
             <D.Title className="text-[17px] font-semibold tracking-[-0.01em] text-ink">{title}</D.Title>
