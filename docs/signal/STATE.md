@@ -1,6 +1,6 @@
 # The Signal v2.3 - STATE
 
-Branch: `feat/the-signal-v23` (M0-M4, merged via PR #7) then `fix/signal-v23-requests-dep` (merged via PR #8); this UI work is on `feat/signal-v23-glassmorphic-bento-ui`. Updated: 2026-12-10 (UTC).
+Branch: `feat/the-signal-v23` (M0-M4, merged via PR #7) then `fix/signal-v23-requests-dep` (merged via PR #8) then `feat/signal-v23-glassmorphic-bento-ui` (merged via PR #9, live on main/production); brand-logo work is on `feat/signal-brand-logo`. Updated: 2026-12-10 (UTC).
 
 ## Phase
 Milestone 0 DONE. Milestone 1 DONE. Milestone 2 DONE. Milestone 3 DONE. Milestone 4 DONE (Meta Lead Ads webhook, reverse CAPI, 105-signal catalog, recipe compiler, isolated intent judge, SIG-40 learning, mail vault, WhatsApp, unified DNC, AES-256-GCM backup/restore/tombstone drill). Live deploy reached (Vercel + Render), first tenant bootstrapped, owner logged in. Glassmorphic Bento UI redesign (apps/web only) DONE locally - see CHANGELOG 2026-12-10. Load/soak tests = HITL.
@@ -15,4 +15,4 @@ Milestone 0 DONE. Milestone 1 DONE. Milestone 2 DONE. Milestone 3 DONE. Mileston
 - B5 RESOLVED 2026-12-10: first live Render deploy crashed (missing `requests` dep in signal_platform/requirements.txt). Fixed and verified locally (clean venv import OK, legacy pytest 58/58); fix pushed on branch, owner merge pending (see Exact next action).
 
 ## Exact next action
-Deploy-fix PR #8 merged, Render redeployed. Glassmorphic Bento UI (apps/web only, branch `feat/signal-v23-glassmorphic-bento-ui`) built and locally verified 2026-12-10 - owner to review/merge the PR once opened. Remaining HITL items unchanged: live env vars for unconfigured integrations (see docs/signal/CHANGELOG.md 2026-12-10 entries for exact non-secret names), then load/soak tests before any production claim.
+PR #9 (Glassmorphic Bento UI) merged 2026-12-10, live on Vercel production, verified on `/login` (ambient wash, frosted card, 0 console errors, 0 overflow at observed width). Brand logo integration (`feat/signal-brand-logo`, apps/web only) built and locally verified 2026-12-10 - owner to review/merge once PR is opened. Remaining HITL items unchanged: live env vars for unconfigured integrations (see docs/signal/CHANGELOG.md 2026-12-10 entries for exact non-secret names) - Google Sheets export needs `GOOGLE_SA_JSON`+`SIGNAL_SHEET_ID` (server env, HITL only, Claude will never create/enter this secret); then load/soak tests before any production claim.
