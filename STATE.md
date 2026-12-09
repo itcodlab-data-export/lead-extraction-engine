@@ -48,3 +48,4 @@ Faiz: (1) add the approval line (see blocker 1) at the bottom of CHANGELOG.md on
 - 2026-12-09: Signal v2.3 M3 committed (apps/web UI, Playwright 1440/375 audit green). Legacy engine unchanged.
 - 2026-12-09: Signal v2.3 M4 committed (all 40 SIGs built locally; live credentials, deploy and load/soak tests still pending). Legacy engine unchanged.
 - 2026-12-09: Signal v2.3 final cleanup committed (ARCHITECTURE.md append approved; legacy tests 58/58).
+- 2026-12-09: Signal v2.3 deploy fix committed (signal_platform/requirements.txt missing `requests`, Render deploy was crashing; pinned to match root requirements.txt). Legacy engine unchanged; legacy tests 58/58 still green.

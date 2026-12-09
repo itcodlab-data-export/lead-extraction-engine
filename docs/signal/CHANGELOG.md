@@ -31,3 +31,7 @@
 ## 2026-12-09 CI fix (PR #7)
 - signal-ci install step is runner-resilient: uses pg_dump/pg_restore from PATH when major >= 16, else distro postgresql-client, else official PGDG repo; always ends with a version fail-fast. Lesson L-006 (apt package drift on ubuntu-latest).
 - Gate 3 (real PG16 suite) first ran in the cloud: backup drill failed because the runner's pg_dump/pg_restore 18 emits SET transaction_timeout, which PG16 rejects. signal-ci now pins the PG client major to 16 (fail-fast), backup_restore.py surfaces tool stderr, CI emits failing tests as annotations. Lesson L-007.
+
+## 2026-12-10 Deploy fix: missing `requests` dependency
+- First live Render deploy of signal-v23-api crashed at boot: `ModuleNotFoundError: No module named 'requests'` in signal_platform/api/routes_crm.py (also used by security/pinned_http.py). signal_platform/requirements.txt never listed it even though it's a direct import.
+- Fixed: added `requests==2.32.3` to signal_platform/requirements.txt (same pin already used in root requirements.txt). Verified with a clean venv install + `import signal_platform.api.app` succeeding, plus legacy `pytest tests` still 58/58 green.
