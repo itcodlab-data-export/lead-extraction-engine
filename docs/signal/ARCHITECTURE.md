@@ -7,6 +7,7 @@ Multi-tenant Universal Intent + CRM + Outreach + 3-Tier Learning OS, built besid
 - `002_credit_ledger.sql`: credit_ledger (append-only), tenant_credit_balances, credit_holds, idempotency_keys.
 - `003_campaigns_states_leads.sql`: campaigns (15 states, fencing), connector_runs, source_items, cursor_checkpoints, worker_leases, dlq_items, companies, contacts, campaign_deliveries, consent_records, global_suppression, master_public_vault (14d), domain_mx_cache (7d), lock tables + SECURITY DEFINER lock functions.
 - Velocity rule detail: `rulebooks/anti_saturation.md` item 3. SQL migrations are DDL and may exceed the 150-line Python file rule.
+- `005_runtime_platform_views.sql` (forward): definer read functions list_expired_leases, list_queued_campaigns, connector_health_24h, schema_revision, my_lock_status.
 - `004_event_journal_outbox_retention.sql`: campaign_events (zero-PII CHECK), event_outbox, erasure_tombstones.
 - Python: `migrate.py` (checksum runner), `session.py` (SET LOCAL tx), `credits.py`, `settle.py` (7-gate atomic settlement), `state_machine.py`, `cache_vault.py`, `journal.py`, `retention.py`, `hmac_keys.py`.
 - Neon Free contract: 100 CU-hrs/month, 1 GB storage, compute auto-suspends after 5 idle minutes. Idle-zero-poll: 0 queries while idle so compute suspends; one reconcile per 60 min.
@@ -22,6 +23,7 @@ JWT verification + RBAC (SUPER_ADMIN, TENANT_ADMIN, MEMBER); tenant only from th
 Read-only wrappers over legacy sources/enrichment (`memory/LEGACY_INVENTORY.md`), Sheets outbox (batched, 429 backoff, idempotent upsert), CSV/Excel exporter.
 
 ## Layer 5 - API (`signal_platform/api/`)
+Run: `SIGNAL_APP_DSN=... JWT_SECRET=... SIGNAL_REDIS_URL=... uvicorn signal_platform.api.app:create_app --factory`. Modules: deps, schemas, preflight, routes_core, routes_campaigns, routes_stream (SSE), routes_leads, routes_data (exports+blocklist), routes_admin, routes_dev.
 FastAPI: overview/credits, campaigns (+SSE with Last-Event-ID replay, Postgres fallback), leads CRM, exports, blocklist, super admin, read-only developer console.
 
 ## Layer 6 - Product modules

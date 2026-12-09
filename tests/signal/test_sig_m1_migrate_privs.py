@@ -5,14 +5,14 @@ from signal_platform.db import migrate, session
 
 def test_all_four_migrations_applied_with_checksums(db):
     applied, _ = db.applied
-    assert applied == ["001", "002", "003", "004"]
+    assert applied == ["001", "002", "003", "004", "005"]
     with db.admin() as a:
         rows = a.execute("SELECT version, filename, length(sha256_checksum) FROM schema_migrations ORDER BY version").fetchall()
-    assert [r[0] for r in rows] == ["001", "002", "003", "004"] and all(r[2] == 64 for r in rows)
+    assert [r[0] for r in rows] == ["001", "002", "003", "004", "005"] and all(r[2] == 64 for r in rows)
 
 def test_double_apply_skips_cleanly(db):
     applied, skipped = migrate.apply(db.migrator_dsn)
-    assert applied == [] and skipped == ["001", "002", "003", "004"]
+    assert applied == [] and skipped == ["001", "002", "003", "004", "005"]
 
 def test_tampered_applied_migration_fails_closed(db):
     d = tempfile.mkdtemp()
@@ -23,7 +23,7 @@ def test_tampered_applied_migration_fails_closed(db):
     finally:
         shutil.rmtree(d)
     with db.admin() as a:   # nothing new recorded
-        assert a.execute("SELECT count(*) FROM schema_migrations").fetchone()[0] == 4
+        assert a.execute("SELECT count(*) FROM schema_migrations").fetchone()[0] == 5
 
 def test_signal_app_role_attributes(db):
     with db.admin() as a:

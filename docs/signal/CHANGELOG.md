@@ -9,3 +9,8 @@
 - migrations_signal/001-004 (roles, RLS, ledger, 15-state campaigns + fencing trigger, leads identity, deliveries, vault/MX caches, lock tables + SECURITY DEFINER lock functions, zero-PII journal, outbox, tombstones).
 - signal_platform/db: migrate, session, hmac_keys, credits, state_machine, gates, settle, cache_vault, journal, idempotency, retention.
 - tests/signal: harness (fresh PG16 DB per session), 63 tests. L-001 (re-signal reason ordering).
+
+## 2026-12-09 M2 runtime API, auth, fair queue, adapters, streams, SSRF
+- migrations_signal/005 (forward): platform definer read functions (+ my_lock_status).
+- signal_platform/security (ssrf, pinned_http, jwt_auth, source_registry), runtime (fair_queue, scheduler, leases, watchdog, workers, outbox, idle_poll), adapters (legacy_sources, sheets_outbox, exporter), api (FastAPI gateway, 9 modules).
+- tests: 105 green on real PostgreSQL 16 + Redis 7. Lessons L-002 (SIG parser), L-003 (outbox fail-fast on Redis outage).

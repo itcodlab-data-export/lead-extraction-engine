@@ -12,6 +12,7 @@ else:
     import pytest
     for p in (HERE, ROOT, os.path.join(ROOT, "tools", "signal")):
         if p not in sys.path: sys.path.insert(0, p)
+    from apikit import world  # noqa: E402,F401  (module-scoped API fixture shared by M2+ tests)
     for k in ("CONTACT_LOCK_HMAC_KEY", "ERASURE_HMAC_KEY", "JWT_SECRET"):
         os.environ.setdefault(k, secrets.token_hex(32))
 

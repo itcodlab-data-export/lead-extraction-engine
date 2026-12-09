@@ -3,7 +3,7 @@
 Branch: `feat/the-signal-v23` (local; owner pushes). Updated: 2026-12-09 (UTC).
 
 ## Phase
-Milestone 0 DONE. Milestone 1 DONE (migrations 001-004, db layer, 63 real-PostgreSQL-16 tests green). Milestone 2 next.
+Milestone 0 DONE. Milestone 1 DONE. Milestone 2 DONE (FastAPI + JWT/RBAC, runtime, outbox/Redis, SSRF, legacy adapters; 105 tests green). Milestone 3 (apps/web UI) next.
 
 ## Active blockers
 - Canonical spec: owner's PDF `The_Signal_v2.3___Master_Execution_Prompt.pdf` (2026-12-09).
@@ -12,4 +12,4 @@ Milestone 0 DONE. Milestone 1 DONE (migrations 001-004, db layer, 63 real-Postgr
 - Push/PR is the owner's step (this cloud session cannot push).
 
 ## Exact next action
-Milestone 2: FastAPI + JWT/RBAC, fair queue, watchdog, outbox->Redis Streams, idle-zero-poll, SSE, SSRF, legacy adapters, Sheets outbox, exporter.
+Milestone 3: scaffold apps/web (Next.js + Tailwind + shadcn), Apple White Clean screens wired to the API, tsc/lint/build, Playwright 1440x900 + 375x812 QA.
