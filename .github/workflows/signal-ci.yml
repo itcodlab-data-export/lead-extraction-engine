@@ -66,6 +66,25 @@ jobs:
           pip install -r signal_platform/requirements.txt -r requirements.txt
       - name: "Gate 3 - Real PostgreSQL 16 test suite (no SQLite)"
         run: python -m pytest -q tests/signal --junitxml=signal-junit.xml
+      - name: "Gate 3 diagnostics - failing tests as annotations (visible without log access)"
+        if: failure()
+        run: |
+          python - <<'PY'
+          import os, xml.etree.ElementTree as ET
+          if not os.path.exists("signal-junit.xml"):
+              print("::error title=Gate 3::no signal-junit.xml was produced (collection/setup crash)")
+              raise SystemExit(0)
+          bad = []
+          for tc in ET.parse("signal-junit.xml").getroot().iter("testcase"):
+              for kind in ("failure", "error"):
+                  node = tc.find(kind)
+                  if node is not None:
+                      msg = " ".join((node.get("message") or "").split())[:300]
+                      bad.append((f"{tc.get('classname')}::{tc.get('name')}", kind, msg))
+          print(f"::error title=Gate 3 summary::{len(bad)} failing; first: " + " ; ".join(b[0] for b in bad[:8]))
+          for name, kind, msg in bad[:9]:
+              print(f"::error title=Gate 3 {kind}::{name} | {msg}")
+          PY
       - name: "Gate 4 - Static bug-risk guard (RLS/SQL/UI bans)"
         run: python tools/signal/signal_bug_risk_guard.py --base "$BASE" --gate static
       - name: "Gate 5 - Zero-Secret and Zero-PII scan"
