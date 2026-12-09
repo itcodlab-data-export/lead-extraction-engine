@@ -30,3 +30,6 @@ APPROVED-BY-FAIZ: 2026-11-26 PR4 protected files ok
 
 ## 2026-12-09 Signal v2.3 M0 (isolated paths, no legacy change)
 - Added docs/signal/, tools/signal/ (guard), tests/signal/, signal_platform/ deps, deploy/docker-compose.signal.yml, .github/workflows/signal-ci.yml. Root STATE.md got an append-only pointer. Details: docs/signal/CHANGELOG.md.
+
+## 2026-12-09 Signal v2.3 M1 (isolated paths, no legacy change)
+- Added migrations_signal/ and signal_platform/db/ (PostgreSQL 16 core). Details: docs/signal/CHANGELOG.md.

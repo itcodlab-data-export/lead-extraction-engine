@@ -6,9 +6,10 @@ Multi-tenant Universal Intent + CRM + Outreach + 3-Tier Learning OS, built besid
 - `001_roles_tenants_rls.sql`: roles, industries, tenants, tenant_quotas, users, source_permissions, tenant_blocklist, admin_audit_log, dev_incidents, RLS.
 - `002_credit_ledger.sql`: credit_ledger (append-only), tenant_credit_balances, credit_holds, idempotency_keys.
 - `003_campaigns_states_leads.sql`: campaigns (15 states, fencing), connector_runs, source_items, cursor_checkpoints, worker_leases, dlq_items, companies, contacts, campaign_deliveries, consent_records, global_suppression, master_public_vault (14d), domain_mx_cache (7d), lock tables + SECURITY DEFINER lock functions.
+- Velocity rule detail: `rulebooks/anti_saturation.md` item 3. SQL migrations are DDL and may exceed the 150-line Python file rule.
 - `004_event_journal_outbox_retention.sql`: campaign_events (zero-PII CHECK), event_outbox, erasure_tombstones.
 - Python: `migrate.py` (checksum runner), `session.py` (SET LOCAL tx), `credits.py`, `settle.py` (7-gate atomic settlement), `state_machine.py`, `cache_vault.py`, `journal.py`, `retention.py`, `hmac_keys.py`.
-- Neon Free contract: 100 CU-hrs/month, 1 GB storage. Idle-zero-poll: 0 queries while idle so compute suspends; one reconcile per 60 min.
+- Neon Free contract: 100 CU-hrs/month, 1 GB storage, compute auto-suspends after 5 idle minutes. Idle-zero-poll: 0 queries while idle so compute suspends; one reconcile per 60 min.
 
 ## Layer 2 - Runtime (`signal_platform/runtime/`)
 Weighted per-tenant fair queue (round-robin), 3-5 min staggered scheduler, stateless 2-pool workers (Fast HTTP/API pool, Heavy Browser pool), worker leases + watchdog (`STALE_WORKER -> QUEUED`, fencing_token+1), transactional outbox -> Redis Streams (XAUTOCLAIM pending recovery, DLQ), adaptive idle-zero-poll.

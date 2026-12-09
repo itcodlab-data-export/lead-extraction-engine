@@ -66,7 +66,7 @@ def secret_rules(text):
 def ui_rules(path, text):
     out = _hits(UI_RULES, text)
     if path.endswith(".tsx") and "/components/ui/" not in path:
-        out += [("ui_raw_element", i, l) for _, i, l in _hits([("raw", RAW_EL)], text)]
+        out += [("ui_raw_element", i, ln) for _, i, ln in _hits([("raw", RAW_EL)], text)]
     return out
 
 def pii_rules(text):
