@@ -30,3 +30,4 @@
 
 ## 2026-12-09 CI fix (PR #7)
 - signal-ci install step is runner-resilient: uses pg_dump/pg_restore from PATH when major >= 16, else distro postgresql-client, else official PGDG repo; always ends with a version fail-fast. Lesson L-006 (apt package drift on ubuntu-latest).
+- Gate 3 (real PG16 suite) first ran in the cloud: backup drill failed because the runner's pg_dump/pg_restore 18 emits SET transaction_timeout, which PG16 rejects. signal-ci now pins the PG client major to 16 (fail-fast), backup_restore.py surfaces tool stderr, CI emits failing tests as annotations. Lesson L-007.

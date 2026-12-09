@@ -39,31 +39,33 @@ jobs:
         run: python tools/signal/signal_bug_risk_guard.py --base "$BASE" --gate legacy
       - name: "Gate 2 - Doc-Sync (signal code changes need docs/signal STATE, CHANGELOG, SIG_REGISTER)"
         run: python tools/signal/signal_bug_risk_guard.py --base "$BASE" --gate docsync
-      - name: Install isolated Signal deps + PostgreSQL client >= 16 (pg_dump/pg_restore for the backup drill)
+      - name: Install isolated Signal deps + PostgreSQL 16 client (pg_dump/pg_restore for the backup drill)
         run: |
-          # L-006: ubuntu-latest drifts; the versioned package name may not exist. Need pg_dump/pg_restore with major >= 16 on PATH.
+          # L-006/L-007: ubuntu-latest drifts (no postgresql-client-16 in default apt; default client is 18). A client NEWER than the
+          # PG16 service container writes dumps the server rejects (SET transaction_timeout), so the client major must equal 16.
+          PGBIN=/usr/lib/postgresql/16/bin
           pg_major() { "$1" --version 2>/dev/null | grep -oE 'PostgreSQL\) [0-9]+' | grep -oE '[0-9]+$' || echo 0; }
+          use_pg16() { if [ -x "$PGBIN/pg_dump" ]; then echo "$PGBIN" >> "$GITHUB_PATH"; export PATH="$PGBIN:$PATH"; fi; }
           pg_ok() { command -v pg_dump >/dev/null && command -v pg_restore >/dev/null \
-            && [ "$(pg_major pg_dump)" -ge 16 ] && [ "$(pg_major pg_restore)" -ge 16 ]; }
+            && [ "$(pg_major pg_dump)" -eq 16 ] && [ "$(pg_major pg_restore)" -eq 16 ]; }
+          use_pg16
           if ! pg_ok; then
-            sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client || true
+            sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client-16 || true
+            use_pg16
           fi
           if ! pg_ok; then
-            echo "Distro postgresql-client is missing or < 16; adding the official PGDG apt repo"
+            echo "Distro has no usable postgresql-client-16; adding the official PGDG apt repo"
             . /etc/os-release
             sudo apt-get install -y -qq curl ca-certificates gnupg
             sudo install -d /usr/share/keyrings
             curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc | sudo gpg --dearmor --yes -o /usr/share/keyrings/pgdg.gpg
             echo "deb [signed-by=/usr/share/keyrings/pgdg.gpg] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
             sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client-16
-            if [ -d /usr/lib/postgresql/16/bin ]; then
-              echo "/usr/lib/postgresql/16/bin" >> "$GITHUB_PATH"
-              export PATH="/usr/lib/postgresql/16/bin:$PATH"
-            fi
+            use_pg16
           fi
           pg_dump --version && pg_restore --version
           echo "::notice title=PG client::$(pg_dump --version) / $(pg_restore --version) / $(command -v pg_dump)"
-          pg_ok || { echo "::error::pg_dump/pg_restore major version must be >= 16"; exit 1; }
+          pg_ok || { echo "::error::pg_dump/pg_restore major must equal 16 (the PG16 service container)"; exit 1; }
           pip install -r signal_platform/requirements.txt -r requirements.txt
       - name: "Gate 3 - Real PostgreSQL 16 test suite (no SQLite)"
         run: python -m pytest -q tests/signal --junitxml=signal-junit.xml
