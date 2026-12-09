@@ -52,3 +52,5 @@ GOOGLE_SA_JSON (Service Account JSON, Sheets scope), SHEET_ID, SEC_CONTACT, TELE
 - tools/check_pr_rules.py: any non-doc change needs STATE.md + CHANGELOG.md in the same change; CHANGELOG append-only; protected files (safety_guard.py, test_safety_locks.py, test_repo_rules.py, tools/check_pr_rules.py, ci.yml, .githooks/pre-commit) need `APPROVED-BY-FAIZ` in the added CHANGELOG lines. Runs in ci.yml (PRs) and .githooks/pre-commit (`git config core.hooksPath .githooks`).
 - .claude/settings.json: SessionStart hook prints STATE.md into every Claude Code session.
 - GitHub setting needed from owner: branch protection on main requiring check `gate`.
+
+- `.github/workflows/signal-ci.yml`: The Signal v2.3 isolated 5-gate CI (legacy boundary, doc-sync, PostgreSQL 16 tests, static guard, secret/PII scan) + web build; Signal docs live in `docs/signal/` (appended 2026-12-09, owner-approved).

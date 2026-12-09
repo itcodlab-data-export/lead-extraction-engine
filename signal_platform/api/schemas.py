@@ -1,0 +1,62 @@
+"""Pydantic v2 request schemas (strict: unknown fields rejected)."""
+from typing import Literal
+from pydantic import BaseModel, ConfigDict, Field
+
+class Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+class TokenRequest(Strict):
+    tenant_id: str = Field(min_length=36, max_length=36)
+    login: str = Field(min_length=3, max_length=200)
+    password: str = Field(min_length=8, max_length=200)
+
+class CampaignCreate(Strict):
+    name: str = Field(min_length=1, max_length=200)
+    connectors: list[str] = Field(min_length=1, max_length=20)
+    credits: int = Field(ge=1, le=100000)
+    campaign_mode: Literal["B2B", "B2C"] = "B2B"
+    country_code: str | None = Field(default=None, pattern=r"^[A-Z]{2}$")
+    state_slug: str | None = Field(default=None, max_length=80)
+    city_slug: str | None = Field(default=None, max_length=80)
+    max_signal_age_days: int = Field(default=30, ge=1, le=365)
+    exclusivity_days: int = Field(default=30, ge=30, le=365)
+    allow_resignal: bool = True
+
+class LeadPatch(Strict):
+    crm_stage: Literal["New", "Contacted", "Qualified", "Won", "Lost"] | None = None
+    reaction_tag: str | None = Field(default=None, max_length=40)
+    rating_stars: int | None = Field(default=None, ge=1, le=5)
+    won_shield_days: int = Field(default=120, ge=90, le=180)
+
+class BlockCreate(Strict):
+    category: Literal["SELF_DOMAIN", "STAFF", "CLIENT", "COMPETITOR"]
+    kind: Literal["DOMAIN", "EMAIL", "PHONE"]
+    value: str = Field(min_length=3, max_length=255)
+
+class TenantCreate(Strict):
+    name: str = Field(min_length=1, max_length=200)
+    industry_slug: str = Field(pattern=r"^[a-z0-9_]+$")
+    admin_login: str = Field(min_length=3, max_length=200)
+    admin_password: str = Field(min_length=12, max_length=200)
+    credits: int = Field(default=0, ge=0, le=10_000_000)
+
+class CreditGrant(Strict):
+    amount: int = Field(ge=1, le=10_000_000)
+    reason: str = Field(min_length=3, max_length=100)
+
+class IndustrySet(Strict):
+    industry_slug: str = Field(pattern=r"^[a-z0-9_]+$")
+
+class QuotaSet(Strict):
+    max_concurrent_campaigns: int | None = Field(default=None, ge=0, le=1000)
+    max_browser_slots: int | None = Field(default=None, ge=0, le=100)
+    daily_credit_cap: int | None = Field(default=None, ge=0, le=10_000_000)
+    daily_lock_quota: int | None = Field(default=None, ge=0, le=1_000_000)
+    max_won_shields_per_30d: int | None = Field(default=None, ge=0, le=10000)
+    tier: Literal["FREE", "STARTER", "PRO", "ENTERPRISE"] | None = None
+
+class ConnectorToggle(Strict):
+    enabled: bool
+
+class MetaPage(Strict):
+    page_id: str = Field(pattern=r"^\d{5,30}$")

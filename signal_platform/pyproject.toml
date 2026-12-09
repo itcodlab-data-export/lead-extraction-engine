@@ -1,0 +1,13 @@
+[project]
+name = "signal-platform"
+version = "2.3.0"
+description = "The Signal v2.3 - multi-tenant intent, CRM, outreach and learning OS (isolated from the legacy extraction cron)"
+requires-python = ">=3.12"
+
+[tool.ruff]
+line-length = 200
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "B"]
+ignore = ["E701", "E702", "E731", "E401", "B008"]

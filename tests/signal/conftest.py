@@ -1,0 +1,25 @@
+"""Signal test harness entry: real PostgreSQL 16 (no SQLite). Each session creates a fresh database, roles and
+ephemeral test-only keys/passwords (generated at runtime, never printed or stored).
+Legacy `pytest tests` (ci.yml, pre-commit) does not collect these tests unless SIGNAL_TESTS=1."""
+import os, secrets, sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
+
+if os.environ.get("SIGNAL_TESTS") != "1":
+    collect_ignore_glob = ["test_*.py", "*/test_*.py"]
+else:
+    import pytest
+    for p in (HERE, ROOT, os.path.join(ROOT, "tools", "signal")):
+        if p not in sys.path: sys.path.insert(0, p)
+    from apikit import world  # noqa: E402,F401  (module-scoped API fixture shared by M2+ tests)
+    for k in ("CONTACT_LOCK_HMAC_KEY", "ERASURE_HMAC_KEY", "JWT_SECRET"):
+        os.environ.setdefault(k, secrets.token_hex(32))
+
+    @pytest.fixture(scope="session")
+    def db():
+        import harness
+        h = harness.Harness()
+        h.setup()
+        yield h
+        h.teardown()

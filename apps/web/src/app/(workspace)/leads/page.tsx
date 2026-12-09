@@ -1,0 +1,92 @@
+"use client";
+import { useMemo, useState } from "react";
+import { createColumnHelper, flexRender, getCoreRowModel, useReactTable, type SortingState } from "@tanstack/react-table";
+import { ArrowDown, ArrowUp } from "lucide-react";
+import { api, type Lead } from "@/lib/api";
+import { useApi } from "@/lib/use-api";
+import { fmtDate, fmtNum } from "@/lib/utils";
+import { PageHeader, ErrorNote } from "@/components/shell/page-header";
+import { useSession } from "@/components/shell/session";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Stars } from "@/components/ui/stars";
+import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { LeadSheet, STAGES } from "./lead-sheet";
+
+const col = createColumnHelper<Lead>();
+const SORT_KEY: Record<string, string> = { full_name: "name", company: "company", crm_stage: "stage", rating_stars: "rating", created_at: "created_at" };
+const STAGE_TONE: Record<string, "neutral" | "blue" | "green" | "amber" | "red"> = { New: "neutral", Contacted: "blue", Qualified: "amber", Won: "green", Lost: "red" };
+
+export default function LeadsPage() {
+  const me = useSession();
+  const [stage, setStage] = useState("All");
+  const [q, setQ] = useState("");
+  const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const [sorting, setSorting] = useState<SortingState>([{ id: "created_at", desc: true }]);
+  const [sel, setSel] = useState<string | null>(null);
+  const size = 20;
+  const s = sorting[0];
+  const data = useApi(() => api.leads({ stage: stage === "All" ? undefined : stage, q: query, page, size,
+    sort: SORT_KEY[s?.id ?? "created_at"], order: s?.desc ? "desc" : "asc" }), [stage, query, page, s?.id, s?.desc]);
+  const columns = useMemo(() => [
+    col.accessor("full_name", { header: "Name", cell: (i) => <span className="font-medium">{i.getValue() ?? "—"}</span> }),
+    col.accessor("role_title", { header: "Role", enableSorting: false, meta: { wide: true }, cell: (i) => <span className="text-ink-2">{i.getValue() ?? "—"}</span> }),
+    col.accessor("company", { header: "Company", cell: (i) => i.getValue() ?? "—" }),
+    col.accessor("crm_stage", { header: "Stage", cell: (i) => <Badge tone={STAGE_TONE[i.getValue()]}>{i.getValue()}</Badge> }),
+    col.accessor("rating_stars", { header: "Rating", cell: (i) => <Stars value={i.getValue()} /> }),
+    col.accessor("created_at", { header: "Added", meta: { wide: true }, cell: (i) => <span className="num text-[13px] text-ink-2">{fmtDate(i.getValue())}</span> }),
+  ], []);
+  // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table v8 is not React-Compiler aware; it re-renders correctly
+  const table = useReactTable({ data: data.data?.items ?? [], columns, state: { sorting }, onSortingChange: (u) => { setSorting(u); setPage(1); },
+    manualSorting: true, getCoreRowModel: getCoreRowModel() });
+  const pages = Math.max(1, Math.ceil((data.data?.total ?? 0) / size));
+  return (
+    <>
+      <PageHeader title="Leads" subtitle={`${fmtNum(data.data?.total)} people in your CRM`} />
+      <ErrorNote error={data.error} />
+      <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <Tabs value={stage} onValueChange={(v) => { setStage(v); setPage(1); }}>
+          <TabsList>{["All", ...STAGES].map((x) => <TabsTrigger key={x} value={x}>{x}</TabsTrigger>)}</TabsList>
+        </Tabs>
+        <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); setQuery(q); setPage(1); }}>
+          <Input aria-label="Search leads" placeholder="Search name, company, role" value={q} onChange={(e) => setQ(e.target.value)} className="md:w-[280px]" />
+          <Button type="submit" variant="secondary">Search</Button>
+        </form>
+      </div>
+      <Card>
+        <Table>
+          <THead>{table.getHeaderGroups().map((hg) => (
+            <TR key={hg.id}>{hg.headers.map((h) => (
+              <TH key={h.id} className={(h.column.columnDef.meta as { wide?: boolean } | undefined)?.wide ? "hidden md:table-cell" : undefined}>
+                {h.column.getCanSort() ? (
+                  <Button variant="ghost" size="sm" className="-ml-3 h-7 text-[12px] text-ink-3" onClick={h.column.getToggleSortingHandler()}>
+                    {flexRender(h.column.columnDef.header, h.getContext())}
+                    {h.column.getIsSorted() === "asc" ? <ArrowUp strokeWidth={1.5} /> : h.column.getIsSorted() === "desc" ? <ArrowDown strokeWidth={1.5} /> : null}
+                  </Button>
+                ) : flexRender(h.column.columnDef.header, h.getContext())}
+              </TH>))}</TR>))}
+          </THead>
+          <TBody>
+            {table.getRowModel().rows.map((r) => (
+              <TR key={r.id} data-testid="lead-row" className="cursor-pointer hover:bg-canvas" onClick={() => setSel(r.original.id)}>
+                {r.getVisibleCells().map((c) => <TD key={c.id} className={(c.column.columnDef.meta as { wide?: boolean } | undefined)?.wide ? "hidden md:table-cell" : undefined}>{flexRender(c.column.columnDef.cell, c.getContext())}</TD>)}
+              </TR>))}
+            {!data.loading && !data.data?.items.length ? <TR><TD colSpan={6} className="py-10 text-center text-ink-3">No leads match.</TD></TR> : null}
+          </TBody>
+        </Table>
+        <div className="flex items-center justify-between border-t border-hairline px-4 py-3 text-[13px] text-ink-2">
+          <span className="num">Page {page} of {pages}</span>
+          <div className="flex gap-2">
+            <Button size="sm" variant="secondary" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</Button>
+            <Button size="sm" variant="secondary" disabled={page >= pages} onClick={() => setPage(page + 1)}>Next</Button>
+          </div>
+        </div>
+      </Card>
+      <LeadSheet id={sel} onClose={() => setSel(null)} onChanged={data.reload} isAdmin={me?.role !== "MEMBER"} />
+    </>
+  );
+}

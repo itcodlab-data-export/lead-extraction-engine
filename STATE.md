@@ -40,3 +40,11 @@ Shared server SMTP: 60/day UTC, 15/hr, 5 per Google/Microsoft MX per hr (ceiling
 
 ## Exact next step
 Faiz: (1) add the approval line (see blocker 1) at the bottom of CHANGELOG.md on the PR branch (GitHub web editor) and merge PR #4; (2) GitHub Settings > Branches > Add rule for `main` > "Require status checks to pass" > select `gate` (job of workflow `ci`) so rules cannot be bypassed; (3) check Settings > Secrets and variables > Actions for `API_KEYS`, `SHARED_VERIFIER_URL`. Then Claude: trace KeyError, fix Domain_Cache header, investigate funding/shopify zeros.
+
+## Signal v2.3 (pointer, append-only)
+- The Signal v2.3 is built beside this engine on branch `feat/the-signal-v23` in isolated paths only (docs/signal/, migrations_signal/, signal_platform/, apps/web/, tests/signal/, tools/signal/). Its live state: `docs/signal/STATE.md`. Legacy files untouched; this cron is unaffected.
+- 2026-12-09: Signal v2.3 M1 committed (PostgreSQL 16 core, 63 tests green). Legacy engine unchanged.
+- 2026-12-09: Signal v2.3 M2 committed (API, runtime, SSRF, legacy adapters; 105 Signal tests green). Legacy engine unchanged.
+- 2026-12-09: Signal v2.3 M3 committed (apps/web UI, Playwright 1440/375 audit green). Legacy engine unchanged.
+- 2026-12-09: Signal v2.3 M4 committed (all 40 SIGs built locally; live credentials, deploy and load/soak tests still pending). Legacy engine unchanged.
+- 2026-12-09: Signal v2.3 final cleanup committed (ARCHITECTURE.md append approved; legacy tests 58/58).

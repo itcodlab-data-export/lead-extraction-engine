@@ -27,3 +27,21 @@ Entry format: `## YYYY-MM-DD <title>` then bullet lines. Changes to protected fi
 - AWAITING FAIZ: approval line for protected-file changes (see STATE.md blocker 1).
 
 APPROVED-BY-FAIZ: 2026-11-26 PR4 protected files ok
+
+## 2026-12-09 Signal v2.3 M0 (isolated paths, no legacy change)
+- Added docs/signal/, tools/signal/ (guard), tests/signal/, signal_platform/ deps, deploy/docker-compose.signal.yml, .github/workflows/signal-ci.yml. Root STATE.md got an append-only pointer. Details: docs/signal/CHANGELOG.md.
+
+## 2026-12-09 Signal v2.3 M1 (isolated paths, no legacy change)
+- Added migrations_signal/ and signal_platform/db/ (PostgreSQL 16 core). Details: docs/signal/CHANGELOG.md.
+
+## 2026-12-09 Signal v2.3 M2 (isolated paths, no legacy change)
+- Added Signal API/runtime/security/adapters under signal_platform/ and migration 005. Details: docs/signal/CHANGELOG.md.
+
+## 2026-12-09 Signal v2.3 M3 (isolated paths, no legacy change)
+- Added apps/web (Signal UI) and two read-only API routes. Details: docs/signal/CHANGELOG.md.
+
+## 2026-12-09 Signal v2.3 M4 (isolated paths, no legacy change)
+- Added Signal crm/ai/outreach modules, migration 006 and tools/signal/backup_restore.py. Details: docs/signal/CHANGELOG.md.
+
+## 2026-12-09 Signal v2.3 final cleanup (append-only)
+- Root ARCHITECTURE.md got one owner-approved appended line for .github/workflows/signal-ci.yml; no other legacy change.

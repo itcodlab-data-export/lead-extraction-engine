@@ -1,0 +1,152 @@
+// Typed client for The Signal FastAPI (signal_platform/api). No mock data: every screen reads from here.
+export const API_BASE = process.env.NEXT_PUBLIC_SIGNAL_API ?? "http://localhost:8000";
+const TOKEN_KEY = "signal.token";
+
+export type Role = "SUPER_ADMIN" | "TENANT_ADMIN" | "MEMBER";
+export type Stage = "New" | "Contacted" | "Qualified" | "Won" | "Lost";
+export interface Me { user_id: string; tenant_id: string; role: Role }
+export interface Overview {
+  workspace: string | null; industry: string | null; active_campaigns: number; zero_credit_skips_30d: number;
+  credits: { balance: number; reserved: number; available: number };
+  quota: { daily_credit_cap: number; consumed_today: number; daily_lock_quota: number; max_concurrent_campaigns: number; tier: string };
+}
+export interface Campaign {
+  id: string; name: string; state: string; campaign_mode: "B2B" | "B2C"; country_code: string | null; state_slug: string | null;
+  city_slug: string | null; max_signal_age_days: number; exclusivity_days: number; recipe: { connectors?: string[] };
+  accepted: number; rejected: number; dlq: number; created_at: string;
+  hold?: { reserved_amount: number; consumed_amount: number; status: string } | null;
+}
+export interface Lead {
+  id: string; full_name: string | null; role_title: string | null; email: string | null; phone: string | null; profile_url: string | null;
+  crm_stage: Stage; reaction_tag: string | null; rating_stars: number | null; not_my_buyer: boolean; origin_class: string;
+  country_code: string | null; company: string | null; domain: string | null; created_at: string; engaged_at: string | null;
+  lock?: { locked_until: string | null; idle_release_at: string | null; won_shield_until: string | null; engaged_at: string | null } | null;
+  won_shield?: string | null;
+}
+export interface Page<T> { total: number; page: number; size: number; items: T[] }
+export interface Connector { name: string; pool: string; signal: string; enabled: boolean; missing_credentials: string[] }
+export interface BlockItem { id: number; category: string; match_type: string; value: string; created_at: string }
+export interface Insights {
+  series: { day: string; accepted: number; rejected: number }[]; reasons: { reason: string; n: number }[];
+  stages: { stage: string; n: number }[]; benchmarks: { metric: string; value: number; k_tenants: number }[]; benchmark_note: string | null;
+}
+export interface TenantRow {
+  id: string; name: string; status: string; industry: string; tier: string; daily_credit_cap: number; daily_lock_quota: number;
+  max_concurrent_campaigns: number; max_won_shields_per_30d: number; created_at: string;
+}
+export interface ConnectorHealth { name: string; pool: string; missing_credentials: string[]; runs: number; done: number; failed: number; blocked: number; rate_limited: number }
+export interface Console {
+  version: string; migration_revision: string; rollback: string; changelog_tail: string[];
+  sig_register: { id: string; requirement: string; implementation: string; owner: string; status: string }[];
+  incidents: { id: number; severity: string; code: string; message: string; sig_ids: string[]; created_at: string; resolved_at: string | null }[];
+  lessons: { id: string; title: string }[]; backup: Record<string, unknown>;
+}
+export interface SignalEvent { id: number; type: string; meta: Record<string, unknown>; at: string }
+
+export class ApiError extends Error {
+  constructor(public status: number, public detail: unknown) { super(typeof detail === "string" ? detail : `HTTP ${status}`); }
+}
+
+export const token = {
+  get(): string | null { try { return window.sessionStorage.getItem(TOKEN_KEY); } catch { return null; } },
+  set(v: string | null) { try { if (v) window.sessionStorage.setItem(TOKEN_KEY, v); else window.sessionStorage.removeItem(TOKEN_KEY); } catch { /* storage unavailable */ } },
+};
+
+async function req<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers);
+  const t = token.get();
+  if (t) headers.set("Authorization", `Bearer ${t}`);
+  if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+  const res = await fetch(`${API_BASE}${path}`, { ...init, headers });
+  if (!res.ok) {
+    let detail: unknown = res.statusText;
+    try { detail = (await res.json()).detail; } catch { /* not json */ }
+    if (res.status === 401) token.set(null);
+    throw new ApiError(res.status, detail);
+  }
+  const ct = res.headers.get("content-type") ?? "";
+  return (ct.includes("application/json") ? res.json() : res.blob()) as Promise<T>;
+}
+
+const body = (v: unknown) => JSON.stringify(v);
+
+export const api = {
+  login: (tenant_id: string, login: string, password: string) =>
+    req<{ access_token: string; role: Role }>("/v1/auth/token", { method: "POST", body: body({ tenant_id, login, password }) }),
+  me: () => req<Me>("/v1/me"),
+  overview: () => req<Overview>("/v1/overview"),
+  industries: () => req<{ id: number; slug: string; name: string }[]>("/v1/industries"),
+  connectors: () => req<Connector[]>("/v1/connectors"),
+  toggleConnector: (name: string, enabled: boolean) => req(`/v1/connectors/${name}`, { method: "PUT", body: body({ enabled }) }),
+  campaigns: () => req<Campaign[]>("/v1/campaigns"),
+  campaign: (id: string) => req<Campaign>(`/v1/campaigns/${id}`),
+  createCampaign: (v: Record<string, unknown>, key: string) =>
+    req<{ id: string; state: string }>("/v1/campaigns", { method: "POST", body: body(v), headers: { "Idempotency-Key": key } }),
+  campaignAction: (id: string, action: "pause" | "resume" | "cancel") => req<{ state: string }>(`/v1/campaigns/${id}/${action}`, { method: "POST" }),
+  leads: (q: Record<string, string | number | undefined>) => {
+    const p = new URLSearchParams();
+    Object.entries(q).forEach(([k, v]) => { if (v !== undefined && v !== "") p.set(k, String(v)); });
+    return req<Page<Lead>>(`/v1/leads?${p}`);
+  },
+  lead: (id: string) => req<Lead>(`/v1/leads/${id}`),
+  patchLead: (id: string, v: Partial<{ crm_stage: Stage; reaction_tag: string; rating_stars: number; won_shield_days: number }>) =>
+    req<Lead>(`/v1/leads/${id}`, { method: "PATCH", body: body(v) }),
+  notMyBuyer: (id: string) => req(`/v1/leads/${id}/not-my-buyer`, { method: "POST" }),
+  eraseLead: (id: string) => req(`/v1/leads/${id}/erase`, { method: "POST" }),
+  exportFile: (kind: "csv" | "xlsx") => req<Blob>(`/v1/exports/leads.${kind}`),
+  syncSheets: () => req<{ queued: number }>("/v1/exports/sheets", { method: "POST" }),
+  blocklist: () => req<BlockItem[]>("/v1/blocklist"),
+  block: (v: { category: string; kind: string; value: string }) => req("/v1/blocklist", { method: "POST", body: body(v) }),
+  unblock: (id: number) => req(`/v1/blocklist/${id}`, { method: "DELETE" }),
+  insights: () => req<Insights>("/v1/insights"),
+  integrations: () => req<Record<string, { configured: boolean; missing: string[] }>>("/v1/integrations"),
+  admin: {
+    tenants: () => req<TenantRow[]>("/v1/admin/tenants"),
+    createTenant: (v: Record<string, unknown>) => req<{ id: string }>("/v1/admin/tenants", { method: "POST", body: body(v) }),
+    grant: (id: string, amount: number, reason: string) => req(`/v1/admin/tenants/${id}/credits`, { method: "POST", body: body({ amount, reason }) }),
+    industry: (id: string, industry_slug: string) => req(`/v1/admin/tenants/${id}/industry`, { method: "PUT", body: body({ industry_slug }) }),
+    quotas: (id: string, v: Record<string, number>) => req(`/v1/admin/tenants/${id}/quotas`, { method: "PUT", body: body(v) }),
+    connectors: () => req<ConnectorHealth[]>("/v1/admin/connectors"),
+    console: () => req<Console>("/v1/dev/console"),
+  },
+};
+
+/** SSE over fetch (EventSource cannot send Authorization). Reconnects with Last-Event-ID. Returns a stop function. */
+export function streamEvents(campaignId: string, onEvent: (e: SignalEvent) => void, onState?: (live: boolean) => void): () => void {
+  let stopped = false, last = 0;
+  const ctrl = new AbortController();
+  const run = async () => {
+    while (!stopped) {
+      try {
+        const res = await fetch(`${API_BASE}/v1/campaigns/${campaignId}/events?follow=1`, {
+          headers: { Authorization: `Bearer ${token.get() ?? ""}`, "Last-Event-ID": String(last) }, signal: ctrl.signal });
+        if (!res.ok || !res.body) throw new Error(String(res.status));
+        onState?.(true);
+        const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = "";
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buf += dec.decode(value, { stream: true });
+          let i;
+          while ((i = buf.indexOf("\n\n")) >= 0) {
+            const chunk = buf.slice(0, i); buf = buf.slice(i + 2);
+            const id = /^id: (\d+)$/m.exec(chunk); const data = /^data: (.*)$/m.exec(chunk);
+            if (id && data) { last = Number(id[1]); onEvent({ id: last, ...JSON.parse(data[1]) }); }
+          }
+        }
+        if (!stopped) await new Promise((r) => setTimeout(r, 30_000));   // stream ended (terminal state): slow re-check
+      } catch {
+        onState?.(false);
+        if (!stopped) await new Promise((r) => setTimeout(r, 3_000));
+      }
+    }
+  };
+  run();
+  return () => { stopped = true; ctrl.abort(); };
+}
+
+export function download(blob: Blob, name: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a"); a.href = url; a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

@@ -1,0 +1,76 @@
+"""Leads CRM (SIG-24): paginated filter/sort, stage/reaction/rating (engaged_at + Won shield), Not My Buyer, DPDP erasure."""
+from fastapi import APIRouter, Depends, HTTPException, Query
+from signal_platform.api import deps, schemas
+from signal_platform.db import session, hmac_keys, journal, retention
+
+router = APIRouter(prefix="/v1/leads")
+SORTS = {"created_at": "ct.created_at", "name": "ct.full_name", "company": "co.name", "stage": "ct.crm_stage", "rating": "ct.rating_stars"}
+SELECT = """SELECT ct.id, ct.full_name, ct.role_title, ct.email_norm AS email, ct.phone_e164 AS phone, ct.profile_url, ct.crm_stage,
+                   ct.reaction_tag, ct.rating_stars, ct.not_my_buyer, ct.origin_class, ct.country_code, ct.contacted_at, ct.engaged_at,
+                   ct.created_at, ct.industry_id, co.name AS company, co.root_domain AS domain
+            FROM contacts ct LEFT JOIN companies co ON co.id = ct.company_id WHERE NOT ct.is_erased"""
+
+@router.get("")
+def list_(stage: str | None = None, q: str | None = Query(default=None, max_length=100), sort: str = "created_at",
+          order: str = "desc", page: int = Query(default=1, ge=1), size: int = Query(default=25, ge=1, le=200),
+          p=Depends(deps.ANY_ROLE), c=Depends(deps.conn)):
+    if sort not in SORTS or order not in ("asc", "desc"): raise HTTPException(422, "bad sort")
+    where, args = "", []
+    if stage: where += " AND ct.crm_stage = %s"; args.append(stage)
+    if q:
+        where += " AND (ct.full_name ILIKE %s OR co.name ILIKE %s OR co.root_domain ILIKE %s OR ct.role_title ILIKE %s)"
+        args += [f"%{q}%"] * 4
+    with session.tenant_tx(c, p.tenant_id, p.role) as t:
+        total = t.execute(f"SELECT count(*) AS n FROM ({SELECT}{where}) x", args).fetchone()["n"]
+        rows = t.execute(f"{SELECT}{where} ORDER BY {SORTS[sort]} {order} NULLS LAST, ct.id LIMIT %s OFFSET %s",
+                         [*args, size, (page - 1) * size]).fetchall()
+    return {"total": total, "page": page, "size": size, "items": rows}
+
+def _one(t, lid):
+    r = t.execute(SELECT + " AND ct.id = %s", (lid,)).fetchone()
+    if not r: raise HTTPException(404, "lead not found")
+    return r
+
+def _hmacs(r):
+    return hmac_keys.lock_hmacs(hmac_keys.identity(r["email"], r["phone"], r["profile_url"]))
+
+@router.get("/{lid}")
+def get(lid: str, p=Depends(deps.ANY_ROLE), c=Depends(deps.conn)):
+    with session.tenant_tx(c, p.tenant_id, p.role) as t:
+        r = _one(t, lid)
+        lock = t.execute("SELECT * FROM my_lock_status(%s, %s::smallint, %s)", (p.tenant_id, r["industry_id"], _hmacs(r))).fetchone()
+    return {**r, "lock": lock}
+
+@router.patch("/{lid}")
+def patch(lid: str, body: schemas.LeadPatch, p=Depends(deps.ANY_ROLE), c=Depends(deps.conn)):
+    with session.tenant_tx(c, p.tenant_id, p.role) as t:
+        r, shield = _one(t, lid), None
+        sets, args = ["updated_at = now()"], []
+        for k in ("crm_stage", "reaction_tag", "rating_stars"):
+            v = getattr(body, k)
+            if v is not None: sets.append(f"{k} = %s"); args.append(v)
+        if body.crm_stage in ("Contacted", "Qualified", "Won"):
+            sets.append("engaged_at = COALESCE(engaged_at, now())")
+            if body.crm_stage == "Contacted": sets.append("contacted_at = COALESCE(contacted_at, now())")
+            t.execute("SELECT mark_leads_engaged(%s, %s::smallint, %s)", (p.tenant_id, r["industry_id"], _hmacs(r)))
+        if body.crm_stage == "Won":
+            shield = t.execute("SELECT apply_won_shield(%s, %s::smallint, %s, %s) AS r",
+                               (p.tenant_id, r["industry_id"], _hmacs(r), body.won_shield_days)).fetchone()["r"]
+        t.execute(f"UPDATE contacts SET {', '.join(sets)} WHERE id = %s", (*args, lid))
+        journal.emit_event(t, p.tenant_id, "lead.updated", {"stage": body.crm_stage, "shield": shield})
+        return {**_one(t, lid), "won_shield": shield}
+
+@router.post("/{lid}/not-my-buyer")
+def not_my_buyer(lid: str, p=Depends(deps.ANY_ROLE), c=Depends(deps.conn)):
+    with session.tenant_tx(c, p.tenant_id, p.role) as t:
+        _one(t, lid)
+        t.execute("UPDATE contacts SET not_my_buyer = true, updated_at = now() WHERE id = %s", (lid,))
+        journal.emit_event(t, p.tenant_id, "lead.not_my_buyer", {})
+    return {"id": lid, "not_my_buyer": True}
+
+@router.post("/{lid}/erase")
+def erase(lid: str, p=Depends(deps.ADMINS), c=Depends(deps.conn)):
+    try:
+        return {"id": lid, "erased": retention.erase_contact_pii(c, p.tenant_id, lid, p.role)}
+    except LookupError:
+        raise HTTPException(404, "lead not found") from None

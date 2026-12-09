@@ -1,0 +1,77 @@
+"""Campaigns: create (pre-flight + reserve + queue), list, get, pause/resume/cancel (SIG-05, SIG-22)."""
+import json
+from fastapi import APIRouter, Depends, Header, HTTPException
+from signal_platform.api import deps, schemas, preflight
+from signal_platform.db import session, credits, state_machine as sm, idempotency, journal
+
+router = APIRouter(prefix="/v1/campaigns")
+COLS = """id, name, state, fencing_token, campaign_mode, country_code, state_slug, city_slug, max_signal_age_days, exclusivity_days,
+          recipe, created_at, updated_at"""
+
+def _counts(t, cid):
+    r = t.execute("""SELECT count(*) FILTER (WHERE status = 'ACCEPTED') AS accepted, count(*) FILTER (WHERE status = 'REJECTED') AS rejected,
+                            count(*) FILTER (WHERE status = 'DLQ') AS dlq FROM source_items WHERE campaign_id = %s""", (cid,)).fetchone()
+    return dict(r)
+
+@router.post("", status_code=201)
+def create(body: schemas.CampaignCreate, p=Depends(deps.ADMINS), c=Depends(deps.conn),
+           idem_key: str | None = Header(default=None, alias="Idempotency-Key")):
+    def work(t):
+        problems = preflight.check(t, p.tenant_id, body)
+        if problems: raise HTTPException(422, {"preflight": problems})
+        ind = t.execute("SELECT primary_industry_id AS i FROM tenants WHERE id = %s", (p.tenant_id,)).fetchone()["i"]  # admin-locked
+        cid = t.execute("""INSERT INTO campaigns (tenant_id, name, industry_id, campaign_mode, country_code, state_slug, city_slug,
+                           max_signal_age_days, exclusivity_days, allow_resignal, recipe) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb) RETURNING id""",
+                        (p.tenant_id, body.name, ind, body.campaign_mode, body.country_code, body.state_slug, body.city_slug,
+                         body.max_signal_age_days, body.exclusivity_days, body.allow_resignal,
+                         json.dumps({"connectors": body.connectors}))).fetchone()["id"]
+        tok = sm.transition(t, cid, 0, "CREATED", "VALIDATING")
+        credits.reserve_credits(t, p.tenant_id, cid, body.credits)
+        tok = sm.transition(t, cid, tok, "VALIDATING", "RESERVED")
+        sm.transition(t, cid, tok, "RESERVED", "QUEUED")
+        journal.emit_event(t, p.tenant_id, "campaign.queued", {"credits_reserved": body.credits, "connectors": len(body.connectors)}, cid)
+        return {"id": str(cid), "state": "QUEUED"}
+    with session.tenant_tx(c, p.tenant_id, p.role) as t:
+        if idem_key:
+            resp, _ = idempotency.run_once(t, p.tenant_id, "campaign.create", idem_key, lambda: work(t))
+            return resp
+        return work(t)
+
+@router.get("")
+def list_(p=Depends(deps.ANY_ROLE), c=Depends(deps.conn)):
+    with session.tenant_tx(c, p.tenant_id, p.role) as t:
+        rows = t.execute(f"SELECT {COLS} FROM campaigns ORDER BY created_at DESC LIMIT 200").fetchall()
+        return [{**r, **_counts(t, r["id"])} for r in rows]
+
+def _get(t, cid):
+    r = t.execute(f"SELECT {COLS} FROM campaigns WHERE id = %s", (cid,)).fetchone()
+    if not r: raise HTTPException(404, "campaign not found")
+    return r
+
+@router.get("/{cid}")
+def get(cid: str, p=Depends(deps.ANY_ROLE), c=Depends(deps.conn)):
+    with session.tenant_tx(c, p.tenant_id, p.role) as t:
+        r = _get(t, cid)
+        hold = t.execute("""SELECT reserved_amount, consumed_amount, status FROM credit_holds WHERE campaign_id = %s
+                            ORDER BY hold_version DESC LIMIT 1""", (cid,)).fetchone()
+        return {**r, **_counts(t, cid), "hold": hold}
+
+PLANS = {"pause": {"RUNNING": ["PAUSE_REQUESTED"], "QUEUED": ["PAUSED"]},
+         "resume": {"PAUSED": ["VALIDATING", "RESERVED", "QUEUED"]},
+         "cancel": {s: ["CANCELLED"] for s in ("CREATED", "VALIDATING", "RESERVED", "QUEUED", "PAUSED", "NEEDS_REVIEW")}}
+
+@router.post("/{cid}/{action}")
+def act(cid: str, action: str, p=Depends(deps.ADMINS), c=Depends(deps.conn)):
+    if action not in PLANS: raise HTTPException(404, "unknown action")
+    with session.tenant_tx(c, p.tenant_id, p.role) as t:
+        r = _get(t, cid)
+        steps = PLANS[action].get(r["state"])
+        if not steps: raise HTTPException(409, f"cannot {action} a campaign in state {r['state']}")
+        tok, src = r["fencing_token"], r["state"]
+        for dst in steps:
+            tok = sm.transition(t, cid, tok, src, dst); src = dst
+        if action == "cancel":
+            for h in t.execute("SELECT id FROM credit_holds WHERE campaign_id = %s AND status = 'ACTIVE'", (cid,)).fetchall():
+                credits.release_unused_hold(t, p.tenant_id, h["id"], settled=False)
+        journal.emit_event(t, p.tenant_id, f"campaign.{action}", {"state": src}, cid)
+        return {"id": cid, "state": src}
