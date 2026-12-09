@@ -36,3 +36,6 @@ APPROVED-BY-FAIZ: 2026-11-26 PR4 protected files ok
 
 ## 2026-12-09 Signal v2.3 M2 (isolated paths, no legacy change)
 - Added Signal API/runtime/security/adapters under signal_platform/ and migration 005. Details: docs/signal/CHANGELOG.md.
+
+## 2026-12-09 Signal v2.3 M3 (isolated paths, no legacy change)
+- Added apps/web (Signal UI) and two read-only API routes. Details: docs/signal/CHANGELOG.md.

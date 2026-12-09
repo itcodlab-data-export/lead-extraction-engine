@@ -14,3 +14,8 @@
 - migrations_signal/005 (forward): platform definer read functions (+ my_lock_status).
 - signal_platform/security (ssrf, pinned_http, jwt_auth, source_registry), runtime (fair_queue, scheduler, leases, watchdog, workers, outbox, idle_poll), adapters (legacy_sources, sheets_outbox, exporter), api (FastAPI gateway, 9 modules).
 - tests: 105 green on real PostgreSQL 16 + Redis 7. Lessons L-002 (SIG parser), L-003 (outbox fail-fast on Redis outage).
+
+## 2026-12-09 M3 Apple White Clean UI (apps/web)
+- Next.js 16 + Tailwind 4 app, Apple tokens, 20 ui primitives (Radix, shadcn layout), 7 workspace screens + Super Admin + read-only Developer Console, all wired to the live API/SSE.
+- API: routes_insights (tenant series + K>=5 benchmarks), routes_integrations (configured/missing names only).
+- e2e/ Playwright audit at 1440x900 + 375x812 (canvas/surface colours, banned palette/copy/gradients, zero infinite animations, zero overflow, zero console errors). signal-ci gains a `web` job (tsc, lint, build).

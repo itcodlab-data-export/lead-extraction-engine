@@ -30,6 +30,7 @@ FastAPI: overview/credits, campaigns (+SSE with Last-Event-ID replay, Postgres f
 `crm/` (Meta Lead Ads webhook, reverse CAPI), `ai/` (signal catalog, recipe compiler, isolated intent judge, 3-tier learning SIG-40), `outreach/` (BYO mail vault, WhatsApp Cloud API, unified DNC).
 
 ## Layer 7 - Experience + Ops
+`apps/web` = Next.js 16 App Router + Tailwind 4 + Radix primitives in shadcn layout (`src/components/ui/`), TanStack Table 8, Recharts, typed `src/lib/api.ts` (fetch-based SSE with Last-Event-ID). Screens: Overview, Campaigns (+builder, live drawer), Leads CRM (+frosted-overlay detail sheet), Integrations, Insights, Settings & Blocklist, Admin (workspaces, connector radar, read-only developer console). QA: `memory/UI_QA_RUNBOOK.md`.
 `apps/web/` (Next.js App Router, Apple White Clean, `DESIGN_SYSTEM.md`), `tools/signal/backup_restore.py` (AES-256-GCM backup, fresh-DB restore, tombstone replay), `.github/workflows/signal-ci.yml` (5 gates).
 
 ## Release vs data recovery (kept separate)

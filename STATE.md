@@ -45,3 +45,4 @@ Faiz: (1) add the approval line (see blocker 1) at the bottom of CHANGELOG.md on
 - The Signal v2.3 is built beside this engine on branch `feat/the-signal-v23` in isolated paths only (docs/signal/, migrations_signal/, signal_platform/, apps/web/, tests/signal/, tools/signal/). Its live state: `docs/signal/STATE.md`. Legacy files untouched; this cron is unaffected.
 - 2026-12-09: Signal v2.3 M1 committed (PostgreSQL 16 core, 63 tests green). Legacy engine unchanged.
 - 2026-12-09: Signal v2.3 M2 committed (API, runtime, SSRF, legacy adapters; 105 Signal tests green). Legacy engine unchanged.
+- 2026-12-09: Signal v2.3 M3 committed (apps/web UI, Playwright 1440/375 audit green). Legacy engine unchanged.

@@ -56,3 +56,17 @@ jobs:
           name: signal-test-evidence
           path: signal-junit.xml
           if-no-files-found: ignore
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm ci
+      - name: "UI - typecheck, lint, build (Playwright visual QA runs per docs/signal/memory/UI_QA_RUNBOOK.md)"
+        run: npx tsc --noEmit && npm run lint && npm run build
