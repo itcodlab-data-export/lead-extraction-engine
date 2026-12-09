@@ -47,3 +47,5 @@ Columns: ID | Requirement | Implementation | Enforcement layer | Negative test |
 | SIG-40 | 3-tier learning anti-poisoning (15% cap, K>=5) | ai/learning.py | nightly job | single tenant capped 15% | K<5 suppressed | M4 | BUILT (M4 tests green) |
 
 UI (Milestone 3) has no SIG ID; it is governed by `DESIGN_SYSTEM.md` + guard rules `ui_*` + Playwright.
+
+_2026-12-10: no SIG change — `signal_platform/requirements.txt` deploy-fix (missing `requests` dep) touched no signal behaviour; see docs/signal/CHANGELOG.md._
