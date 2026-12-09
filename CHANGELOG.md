@@ -48,3 +48,6 @@ APPROVED-BY-FAIZ: 2026-11-26 PR4 protected files ok
 
 ## 2026-12-09 Signal v2.3 deploy fix (isolated paths, no legacy change)
 - signal_platform/requirements.txt was missing `requests` (used by routes_crm.py and security/pinned_http.py), which crashed the Render deploy with ModuleNotFoundError. Added `requests==2.32.3` (same pin as root requirements.txt). Legacy engine unchanged; details: docs/signal/CHANGELOG.md.
+
+## 2026-12-10 Signal v2.3 Glassmorphic Bento UI (isolated paths, no legacy change)
+- Unified Apple White + Light Glassmorphism Bento design system applied across apps/web (all routes), adapted to real /v1/* data; new SVG component kit (CurvedArcMeter, FolderFlowStrip, CapsuleBarChart, SemiCircleGauge, MicroTileHeatmap, CompactStatusRow, GlassEmptyState); removed recharts dependency. Legacy engine unchanged; details: docs/signal/CHANGELOG.md.
