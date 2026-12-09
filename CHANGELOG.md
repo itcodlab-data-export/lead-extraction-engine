@@ -45,3 +45,6 @@ APPROVED-BY-FAIZ: 2026-11-26 PR4 protected files ok
 
 ## 2026-12-09 Signal v2.3 final cleanup (append-only)
 - Root ARCHITECTURE.md got one owner-approved appended line for .github/workflows/signal-ci.yml; no other legacy change.
+
+## 2026-12-09 Signal v2.3 deploy fix (isolated paths, no legacy change)
+- signal_platform/requirements.txt was missing `requests` (used by routes_crm.py and security/pinned_http.py), which crashed the Render deploy with ModuleNotFoundError. Added `requests==2.32.3` (same pin as root requirements.txt). Legacy engine unchanged; details: docs/signal/CHANGELOG.md.

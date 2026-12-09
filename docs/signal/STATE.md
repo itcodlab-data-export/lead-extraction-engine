@@ -12,6 +12,7 @@ Milestone 0 DONE. Milestone 1 DONE. Milestone 2 DONE. Milestone 3 DONE. Mileston
 - B3: shadcn registry and cdn.playwright.dev blocked in this sandbox; plugin marketplace `claude-plugins-official` not available (see memory/UI_QA_RUNBOOK.md).
 - B4 RESOLVED 2026-12-09: PR #7 `signal-ci / gates` failed at the PG client install step (`Unable to locate package postgresql-client-16`, runner image drift). Fixed with a version-checked install step with PGDG fallback; see lessons/L-006.md.
 - Branch is pushed and PR #7 is open; merge is the owner's decision after all checks are green.
+- B5 RESOLVED 2026-12-10: first live Render deploy crashed (missing `requests` dep in signal_platform/requirements.txt). Fixed and verified locally (clean venv import OK, legacy pytest 58/58); fix pushed on branch, owner merge pending (see Exact next action).
 
 ## Exact next action
-Owner: merge PR #7 once `ci.yml / gate`, `signal-ci.yml / gates` and `signal-ci.yml / web` are green; then plug live env vars (see the final delivery report HITL checklist); then staging deploy + load/soak tests before any production claim.
+Owner: merge the deploy-fix PR (adds `requests` to signal_platform/requirements.txt) once CI is green, so Render's next auto-deploy picks it up; then plug live env vars (see the final delivery report HITL checklist); then staging deploy + load/soak tests before any production claim.
