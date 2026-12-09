@@ -39,3 +39,6 @@ APPROVED-BY-FAIZ: 2026-11-26 PR4 protected files ok
 
 ## 2026-12-09 Signal v2.3 M3 (isolated paths, no legacy change)
 - Added apps/web (Signal UI) and two read-only API routes. Details: docs/signal/CHANGELOG.md.
+
+## 2026-12-09 Signal v2.3 M4 (isolated paths, no legacy change)
+- Added Signal crm/ai/outreach modules, migration 006 and tools/signal/backup_restore.py. Details: docs/signal/CHANGELOG.md.

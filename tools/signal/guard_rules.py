@@ -44,8 +44,11 @@ def _hits(rules, text):
             if rx.search(line): out.append((name, i, line.strip()[:120]))
     return out
 
+WRITE_ONLY_UPSERT = re.compile(r"INSERT INTO mail_vault[^;]{0,800}?ON CONFLICT", re.S | re.I)   # L-005: EXCLUDED needs SELECT
+
 def code_rules(path, text):
-    return _hits(CODE_RULES, text) + (_event_pii(text) if path.endswith(".py") else [])
+    extra = [("writeonly_upsert", text[:m.start()].count("\n") + 1, "upsert on a write-only column table") for m in WRITE_ONLY_UPSERT.finditer(text)]
+    return _hits(CODE_RULES, text) + extra + (_event_pii(text) if path.endswith(".py") else [])
 
 def _event_pii(text):
     """campaign_events must never receive PII keys: any emit_event(...) dict literal with a PII key fails."""

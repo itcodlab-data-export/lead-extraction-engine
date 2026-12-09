@@ -19,3 +19,7 @@
 - Next.js 16 + Tailwind 4 app, Apple tokens, 20 ui primitives (Radix, shadcn layout), 7 workspace screens + Super Admin + read-only Developer Console, all wired to the live API/SSE.
 - API: routes_insights (tenant series + K>=5 benchmarks), routes_integrations (configured/missing names only).
 - e2e/ Playwright audit at 1440x900 + 375x812 (canvas/surface colours, banned palette/copy/gradients, zero infinite animations, zero overflow, zero console errors). signal-ci gains a `web` job (tsc, lint, build).
+
+## 2026-12-09 M4 phases 2-4 (crm, ai, outreach, backup)
+- migrations_signal/006 (forward) + crm/ (Meta Lead Ads webhook, reverse CAPI), ai/ (105-signal catalog, strict recipe compiler, injection-isolated judge + golden set, SIG-40 learning), outreach/ (write-only mail vault + SPF/DKIM/DMARC, WhatsApp Cloud API + wa.me fallback + opt-in gate, unified DNC), tools/signal/backup_restore.py (AES-256-GCM, fresh-DB restore, tombstone replay).
+- Lessons L-004 (judge delimiter escape), L-005 (write-only column upsert; guard rule writeonly_upsert).

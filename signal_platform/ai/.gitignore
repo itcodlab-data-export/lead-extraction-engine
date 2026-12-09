@@ -1,0 +1,3 @@
+# root .gitignore ignores *.json; re-include the signal catalog and golden eval set
+!catalog.json
+!golden.json

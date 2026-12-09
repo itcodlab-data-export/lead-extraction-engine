@@ -1,0 +1,2627 @@
+[
+ {
+  "id": "hiring.performance_marketer",
+  "category": "Hiring",
+  "name": "Performance marketer",
+  "description": "Hiring signal: performance marketer.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "hiring.meta_ads_specialist",
+  "category": "Hiring",
+  "name": "Meta ads specialist",
+  "description": "Hiring signal: meta ads specialist.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "hiring.growth_lead",
+  "category": "Hiring",
+  "name": "Growth lead",
+  "description": "Hiring signal: growth lead.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "hiring.cmo",
+  "category": "Hiring",
+  "name": "Cmo",
+  "description": "Hiring signal: cmo.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "hiring.head_of_marketing",
+  "category": "Hiring",
+  "name": "Head of marketing",
+  "description": "Hiring signal: head of marketing.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "hiring.shopify_developer",
+  "category": "Hiring",
+  "name": "Shopify developer",
+  "description": "Hiring signal: shopify developer.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "hiring.ecommerce_manager",
+  "category": "Hiring",
+  "name": "Ecommerce manager",
+  "description": "Hiring signal: ecommerce manager.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "hiring.seo_specialist",
+  "category": "Hiring",
+  "name": "Seo specialist",
+  "description": "Hiring signal: seo specialist.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "hiring.content_marketer",
+  "category": "Hiring",
+  "name": "Content marketer",
+  "description": "Hiring signal: content marketer.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "hiring.social_media_manager",
+  "category": "Hiring",
+  "name": "Social media manager",
+  "description": "Hiring signal: social media manager.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "hiring.paid_search_specialist",
+  "category": "Hiring",
+  "name": "Paid search specialist",
+  "description": "Hiring signal: paid search specialist.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "hiring.crm_manager",
+  "category": "Hiring",
+  "name": "Crm manager",
+  "description": "Hiring signal: crm manager.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "hiring.marketing_ops",
+  "category": "Hiring",
+  "name": "Marketing ops",
+  "description": "Hiring signal: marketing ops.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "hiring.sales_head",
+  "category": "Hiring",
+  "name": "Sales head",
+  "description": "Hiring signal: sales head.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "hiring.bdr_team",
+  "category": "Hiring",
+  "name": "Bdr team",
+  "description": "Hiring signal: bdr team.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "hiring.customer_success_lead",
+  "category": "Hiring",
+  "name": "Customer success lead",
+  "description": "Hiring signal: customer success lead.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "hiring.cto",
+  "category": "Hiring",
+  "name": "Cto",
+  "description": "Hiring signal: cto.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "hiring.data_analyst",
+  "category": "Hiring",
+  "name": "Data analyst",
+  "description": "Hiring signal: data analyst.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "hiring.brand_manager",
+  "category": "Hiring",
+  "name": "Brand manager",
+  "description": "Hiring signal: brand manager.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "hiring.first_marketing_hire",
+  "category": "Hiring",
+  "name": "First marketing hire",
+  "description": "Hiring signal: first marketing hire.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "funding.seed_round",
+  "category": "Funding",
+  "name": "Seed round",
+  "description": "Funding signal: seed round.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "funding.series_a",
+  "category": "Funding",
+  "name": "Series a",
+  "description": "Funding signal: series a.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "funding.series_b",
+  "category": "Funding",
+  "name": "Series b",
+  "description": "Funding signal: series b.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "funding.series_c_plus",
+  "category": "Funding",
+  "name": "Series c plus",
+  "description": "Funding signal: series c plus.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "funding.sec_form_d",
+  "category": "Funding",
+  "name": "Sec form d",
+  "description": "Funding signal: sec form d.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "funding.angel_round",
+  "category": "Funding",
+  "name": "Angel round",
+  "description": "Funding signal: angel round.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "funding.debt_round",
+  "category": "Funding",
+  "name": "Debt round",
+  "description": "Funding signal: debt round.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "funding.grant_award",
+  "category": "Funding",
+  "name": "Grant award",
+  "description": "Funding signal: grant award.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "funding.acquisition",
+  "category": "Funding",
+  "name": "Acquisition",
+  "description": "Funding signal: acquisition.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "funding.ipo_filing",
+  "category": "Funding",
+  "name": "Ipo filing",
+  "description": "Funding signal: ipo filing.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "tracking.no_meta_pixel",
+  "category": "Tracking gap",
+  "name": "No meta pixel",
+  "description": "Tracking gap signal: no meta pixel.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "tracking.pixel_without_capi",
+  "category": "Tracking gap",
+  "name": "Pixel without capi",
+  "description": "Tracking gap signal: pixel without capi.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "tracking.no_gtm",
+  "category": "Tracking gap",
+  "name": "No gtm",
+  "description": "Tracking gap signal: no gtm.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "tracking.broken_pixel_review",
+  "category": "Tracking gap",
+  "name": "Broken pixel review",
+  "description": "Tracking gap signal: broken pixel review.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "tracking.no_ga4",
+  "category": "Tracking gap",
+  "name": "No ga4",
+  "description": "Tracking gap signal: no ga4.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "tracking.duplicate_pixels",
+  "category": "Tracking gap",
+  "name": "Duplicate pixels",
+  "description": "Tracking gap signal: duplicate pixels.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "tracking.consent_banner_missing",
+  "category": "Tracking gap",
+  "name": "Consent banner missing",
+  "description": "Tracking gap signal: consent banner missing.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "tracking.slow_site_speed",
+  "category": "Tracking gap",
+  "name": "Slow site speed",
+  "description": "Tracking gap signal: slow site speed.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "tracking.no_server_side_tagging",
+  "category": "Tracking gap",
+  "name": "No server side tagging",
+  "description": "Tracking gap signal: no server side tagging.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "tracking.no_conversion_events",
+  "category": "Tracking gap",
+  "name": "No conversion events",
+  "description": "Tracking gap signal: no conversion events.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "ecommerce.new_shopify_store",
+  "category": "E-commerce",
+  "name": "New shopify store",
+  "description": "E-commerce signal: new shopify store.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "ecommerce.shopify_plus_upgrade",
+  "category": "E-commerce",
+  "name": "Shopify plus upgrade",
+  "description": "E-commerce signal: shopify plus upgrade.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "ecommerce.new_product_launch",
+  "category": "E-commerce",
+  "name": "New product launch",
+  "description": "E-commerce signal: new product launch.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "ecommerce.price_drop",
+  "category": "E-commerce",
+  "name": "Price drop",
+  "description": "E-commerce signal: price drop.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "ecommerce.new_marketplace_listing",
+  "category": "E-commerce",
+  "name": "New marketplace listing",
+  "description": "E-commerce signal: new marketplace listing.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "ecommerce.store_for_sale",
+  "category": "E-commerce",
+  "name": "Store for sale",
+  "description": "E-commerce signal: store for sale.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "ecommerce.cart_app_install",
+  "category": "E-commerce",
+  "name": "Cart app install",
+  "description": "E-commerce signal: cart app install.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "ecommerce.subscription_app_install",
+  "category": "E-commerce",
+  "name": "Subscription app install",
+  "description": "E-commerce signal: subscription app install.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "ecommerce.review_app_install",
+  "category": "E-commerce",
+  "name": "Review app install",
+  "description": "E-commerce signal: review app install.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "ecommerce.international_shipping",
+  "category": "E-commerce",
+  "name": "International shipping",
+  "description": "E-commerce signal: international shipping.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "launch.product_hunt",
+  "category": "Launch",
+  "name": "Product hunt",
+  "description": "Launch signal: product hunt.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "launch.kickstarter",
+  "category": "Launch",
+  "name": "Kickstarter",
+  "description": "Launch signal: kickstarter.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "launch.indiegogo",
+  "category": "Launch",
+  "name": "Indiegogo",
+  "description": "Launch signal: indiegogo.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "launch.app_store_launch",
+  "category": "Launch",
+  "name": "App store launch",
+  "description": "Launch signal: app store launch.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "launch.play_store_launch",
+  "category": "Launch",
+  "name": "Play store launch",
+  "description": "Launch signal: play store launch.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "launch.new_website",
+  "category": "Launch",
+  "name": "New website",
+  "description": "Launch signal: new website.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "launch.rebrand",
+  "category": "Launch",
+  "name": "Rebrand",
+  "description": "Launch signal: rebrand.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "launch.new_location",
+  "category": "Launch",
+  "name": "New location",
+  "description": "Launch signal: new location.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "launch.franchise_opening",
+  "category": "Launch",
+  "name": "Franchise opening",
+  "description": "Launch signal: franchise opening.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "launch.event_announced",
+  "category": "Launch",
+  "name": "Event announced",
+  "description": "Launch signal: event announced.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "complaint.agency_complaint",
+  "category": "Complaint",
+  "name": "Agency complaint",
+  "description": "Complaint signal: agency complaint.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "complaint.trustpilot_low_rating",
+  "category": "Complaint",
+  "name": "Trustpilot low rating",
+  "description": "Complaint signal: trustpilot low rating.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "complaint.google_review_drop",
+  "category": "Complaint",
+  "name": "Google review drop",
+  "description": "Complaint signal: google review drop.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "complaint.reddit_help_request",
+  "category": "Complaint",
+  "name": "Reddit help request",
+  "description": "Complaint signal: reddit help request.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "complaint.x_help_request",
+  "category": "Complaint",
+  "name": "X help request",
+  "description": "Complaint signal: x help request.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "complaint.linkedin_help_request",
+  "category": "Complaint",
+  "name": "Linkedin help request",
+  "description": "Complaint signal: linkedin help request.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "complaint.support_backlog",
+  "category": "Complaint",
+  "name": "Support backlog",
+  "description": "Complaint signal: support backlog.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "complaint.ad_account_banned",
+  "category": "Complaint",
+  "name": "Ad account banned",
+  "description": "Complaint signal: ad account banned.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "complaint.roas_drop_post",
+  "category": "Complaint",
+  "name": "Roas drop post",
+  "description": "Complaint signal: roas drop post.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "complaint.competitor_churn",
+  "category": "Complaint",
+  "name": "Competitor churn",
+  "description": "Complaint signal: competitor churn.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "expansion.new_city",
+  "category": "Expansion",
+  "name": "New city",
+  "description": "Expansion signal: new city.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "expansion.new_country",
+  "category": "Expansion",
+  "name": "New country",
+  "description": "Expansion signal: new country.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "expansion.new_warehouse",
+  "category": "Expansion",
+  "name": "New warehouse",
+  "description": "Expansion signal: new warehouse.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "expansion.headcount_growth",
+  "category": "Expansion",
+  "name": "Headcount growth",
+  "description": "Expansion signal: headcount growth.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "expansion.new_office",
+  "category": "Expansion",
+  "name": "New office",
+  "description": "Expansion signal: new office.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "expansion.partnership",
+  "category": "Expansion",
+  "name": "Partnership",
+  "description": "Expansion signal: partnership.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "expansion.new_distributor",
+  "category": "Expansion",
+  "name": "New distributor",
+  "description": "Expansion signal: new distributor.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "expansion.government_tender",
+  "category": "Expansion",
+  "name": "Government tender",
+  "description": "Expansion signal: government tender.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "expansion.trade_show",
+  "category": "Expansion",
+  "name": "Trade show",
+  "description": "Expansion signal: trade show.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "expansion.award_won",
+  "category": "Expansion",
+  "name": "Award won",
+  "description": "Expansion signal: award won.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "content.youtube_channel_growth",
+  "category": "Content",
+  "name": "Youtube channel growth",
+  "description": "Content signal: youtube channel growth.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "content.podcast_launch",
+  "category": "Content",
+  "name": "Podcast launch",
+  "description": "Content signal: podcast launch.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "content.newsletter_launch",
+  "category": "Content",
+  "name": "Newsletter launch",
+  "description": "Content signal: newsletter launch.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "content.blog_restart",
+  "category": "Content",
+  "name": "Blog restart",
+  "description": "Content signal: blog restart.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "content.webinar_series",
+  "category": "Content",
+  "name": "Webinar series",
+  "description": "Content signal: webinar series.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "content.influencer_campaign",
+  "category": "Content",
+  "name": "Influencer campaign",
+  "description": "Content signal: influencer campaign.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "content.ugc_hiring",
+  "category": "Content",
+  "name": "Ugc hiring",
+  "description": "Content signal: ugc hiring.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "content.video_ads_started",
+  "category": "Content",
+  "name": "Video ads started",
+  "description": "Content signal: video ads started.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "content.catalog_ads_started",
+  "category": "Content",
+  "name": "Catalog ads started",
+  "description": "Content signal: catalog ads started.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "content.whatsapp_business_started",
+  "category": "Content",
+  "name": "Whatsapp business started",
+  "description": "Content signal: whatsapp business started.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "local.new_clinic",
+  "category": "Local business",
+  "name": "New clinic",
+  "description": "Local business signal: new clinic.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "local.new_restaurant",
+  "category": "Local business",
+  "name": "New restaurant",
+  "description": "Local business signal: new restaurant.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "local.new_gym",
+  "category": "Local business",
+  "name": "New gym",
+  "description": "Local business signal: new gym.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "local.new_school",
+  "category": "Local business",
+  "name": "New school",
+  "description": "Local business signal: new school.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "local.new_salon",
+  "category": "Local business",
+  "name": "New salon",
+  "description": "Local business signal: new salon.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "local.real_estate_project",
+  "category": "Local business",
+  "name": "Real estate project",
+  "description": "Local business signal: real estate project.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "local.toy_store_opening",
+  "category": "Local business",
+  "name": "Toy store opening",
+  "description": "Local business signal: toy store opening.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "local.hotel_opening",
+  "category": "Local business",
+  "name": "Hotel opening",
+  "description": "Local business signal: hotel opening.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "local.home_services_listing",
+  "category": "Local business",
+  "name": "Home services listing",
+  "description": "Local business signal: home services listing.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "local.coaching_center",
+  "category": "Local business",
+  "name": "Coaching center",
+  "description": "Local business signal: coaching center.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "tracking.no_tiktok_pixel",
+  "category": "Tracking gap",
+  "name": "No tiktok pixel",
+  "description": "Tracking gap signal: no tiktok pixel.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "tracking.no_offline_conversions",
+  "category": "Tracking gap",
+  "name": "No offline conversions",
+  "description": "Tracking gap signal: no offline conversions.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "local.new_dental_clinic",
+  "category": "Local business",
+  "name": "New dental clinic",
+  "description": "Local business signal: new dental clinic.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "local.new_coworking_space",
+  "category": "Local business",
+  "name": "New coworking space",
+  "description": "Local business signal: new coworking space.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ },
+ {
+  "id": "ecommerce.d2c_brand_on_amazon",
+  "category": "E-commerce",
+  "name": "D2c brand on amazon",
+  "description": "E-commerce signal: d2c brand on amazon.",
+  "params_schema": {
+   "type": "object",
+   "properties": {
+    "country": {
+     "type": "string",
+     "enum": [
+      "US",
+      "IN",
+      "ANY"
+     ]
+    },
+    "lookback_days": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 90
+    }
+   }
+  },
+  "version": 1
+ }
+]

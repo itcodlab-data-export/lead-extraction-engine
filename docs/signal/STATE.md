@@ -3,7 +3,7 @@
 Branch: `feat/the-signal-v23` (local; owner pushes). Updated: 2026-12-09 (UTC).
 
 ## Phase
-Milestone 0 DONE. Milestone 1 DONE. Milestone 2 DONE. Milestone 3 DONE (apps/web Apple White Clean UI, 7 screens + admin + dev console; tsc/lint/build 0 errors; Playwright 4/4 at 1440x900 + 375x812). Milestone 4 next.
+Milestone 0 DONE. Milestone 1 DONE. Milestone 2 DONE. Milestone 3 DONE. Milestone 4 DONE (Meta Lead Ads webhook, reverse CAPI, 105-signal catalog, recipe compiler, isolated intent judge, SIG-40 learning, mail vault, WhatsApp, unified DNC, AES-256-GCM backup/restore/tombstone drill). All 40 SIGs built locally; live credentials + deploy + load/soak = HITL.
 
 ## Active blockers
 - Canonical spec: owner's PDF `The_Signal_v2.3___Master_Execution_Prompt.pdf` (2026-12-09).
@@ -13,4 +13,4 @@ Milestone 0 DONE. Milestone 1 DONE. Milestone 2 DONE. Milestone 3 DONE (apps/web
 - Push/PR is the owner's step (this cloud session cannot push).
 
 ## Exact next action
-Milestone 4: crm/ (Meta Lead Ads webhook, reverse CAPI), ai/ (catalog, recipe compiler, intent judge, SIG-40 learning), outreach/ (mail vault, WhatsApp, DNC), tools/signal/backup_restore.py drill.
+Owner: push `feat/the-signal-v23` and open the PR; then plug live env vars (see the final delivery report HITL checklist); then staging deploy + load/soak tests before any production claim.

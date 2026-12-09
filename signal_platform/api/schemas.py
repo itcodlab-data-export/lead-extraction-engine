@@ -57,3 +57,6 @@ class QuotaSet(Strict):
 
 class ConnectorToggle(Strict):
     enabled: bool
+
+class MetaPage(Strict):
+    page_id: str = Field(pattern=r"^\d{5,30}$")

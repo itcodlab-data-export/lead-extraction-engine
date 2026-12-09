@@ -27,6 +27,8 @@ Run: `SIGNAL_APP_DSN=... JWT_SECRET=... SIGNAL_REDIS_URL=... uvicorn signal_plat
 FastAPI: overview/credits, campaigns (+SSE with Last-Event-ID replay, Postgres fallback), leads CRM, exports, blocklist, super admin, read-only developer console.
 
 ## Layer 6 - Product modules
+Migration `006_crm_ai_outreach.sql`: meta_pages, meta_lead_events, capi_events (unique event_id), signal_catalog, ai_judgements, learning_benchmarks (DB CHECK k>=5, influence<=0.15), mail_vault (ciphertext column not readable by signal_app), whatsapp_accounts, dnc_entries; definer functions tenant_for_meta_page, learning_tenant_stats.
+Modules: crm/meta_webhook.py, crm/capi.py, api/routes_crm.py, ai/catalog.py (+catalog.json, 105 signals), ai/recipe.py, ai/judge.py (+golden.json), ai/learning.py, outreach/mail_vault.py, outreach/whatsapp.py, outreach/dnc.py, tools/signal/backup_restore.py.
 `crm/` (Meta Lead Ads webhook, reverse CAPI), `ai/` (signal catalog, recipe compiler, isolated intent judge, 3-tier learning SIG-40), `outreach/` (BYO mail vault, WhatsApp Cloud API, unified DNC).
 
 ## Layer 7 - Experience + Ops

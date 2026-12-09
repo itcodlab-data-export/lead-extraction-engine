@@ -44,3 +44,8 @@ def test_append_only():
     assert R.append_only("a\nb\n", "a\nb\nc\n")
     assert not R.append_only("a\nb\n", "a\nB\nc\n")
     assert not R.append_only("a\nb\n", "a\n")
+
+def test_write_only_upsert_rule():
+    sql = 'c.execute("""INSERT INTO mail_vault (a) VALUES (%s)\n ON CONFLICT (tenant_id) DO UPDATE SET a = EXCLUDED.a""")'
+    assert "writeonly_upsert" in names(R.code_rules("v.py", sql))
+    assert not R.code_rules("v.py", 'c.execute("UPDATE mail_vault SET a = %s WHERE tenant_id = %s")')
