@@ -24,9 +24,16 @@ def decrypt(blob: bytes, key=None) -> bytes:
     nonce, ct = blob[len(MAGIC):len(MAGIC) + 12], blob[len(MAGIC) + 12:]
     return AESGCM(key or _key()).decrypt(nonce, ct, MAGIC)        # raises InvalidTag if tampered or wrong key
 
+def _run(cmd):
+    """Run a PG client tool; on failure raise with the tool's stderr tail (L-007: a bare CalledProcessError hides the cause)."""
+    p = subprocess.run(cmd, capture_output=True)
+    if p.returncode != 0:
+        tail = " ".join(p.stderr.decode("utf-8", "replace").split())[-600:]
+        raise RuntimeError(f"{cmd[0]} exited {p.returncode}: {tail}")
+    return p.stdout
+
 def backup(dsn, out, key=None, status_file=None):
-    dump = subprocess.run(["pg_dump", "--format=custom", "--dbname", dsn],
-                          capture_output=True, check=True).stdout
+    dump = _run(["pg_dump", "--format=custom", "--dbname", dsn])
     blob = encrypt(dump, key)
     with open(out, "wb") as fh: fh.write(blob)
     status = {"status": "OK", "created_at": dt.datetime.now(dt.timezone.utc).isoformat(), "bytes": len(blob), "cipher": "AES-256-GCM"}
@@ -38,7 +45,7 @@ def restore(dsn, src, key=None):
     data = decrypt(open(src, "rb").read(), key)
     with tempfile.NamedTemporaryFile(suffix=".dump") as tmp:
         tmp.write(data); tmp.flush()
-        subprocess.run(["pg_restore", "--exit-on-error", "--dbname", dsn, tmp.name], capture_output=True, check=True)
+        _run(["pg_restore", "--exit-on-error", "--dbname", dsn, tmp.name])
 
 def export_tombstones(conn):
     """Operator connection: every tombstone (HMAC digests only, zero PII)."""
