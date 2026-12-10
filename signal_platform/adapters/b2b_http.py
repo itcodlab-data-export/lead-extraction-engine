@@ -38,10 +38,10 @@ def request(s, method, url, **kw):
     time.sleep(POLITE_SEC)
     try:
         r = s.request(method, url, timeout=TIMEOUT, allow_redirects=True, stream=True, **kw)
-        if r.status_code != 200: log.info("http %s from %s", r.status_code, urlsplit(url).hostname)
+        if r.status_code != 200: log.warning("http %s from %s", r.status_code, urlsplit(url).hostname)
         return _read(r) if r.status_code == 200 else ""
     except Exception as e:
-        log.info("http error %s from %s", type(e).__name__, urlsplit(url).hostname)
+        log.warning("http error %s from %s", type(e).__name__, urlsplit(url).hostname)
         return ""
 
 def get_text(s, url, **kw): return request(s, "GET", url, **kw)

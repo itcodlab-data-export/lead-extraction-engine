@@ -56,3 +56,4 @@ _2026-12-10: no new SIG ID — `runtime/runner.py`, `runtime/icp.py`, `runtime/e
 - 2026-12-10 (no new SIG ID): worker fix - legacy source packages added to signal_platform/requirements.txt; run_connector contains registry import errors. See docs/signal/CHANGELOG.md.
 - 2026-12-10 (no new SIG ID): `runtime/reaper.py` extends SIG-10 (lease recovery) to lease-less RUNNING runs; `adapters/b2b_*.py` + `security/source_registry.py` (default-on, key-free `b2b_business_discovery`) extend SIG-17/SIG-18, reusing the SIG-16 SSRF-pinned transport. See docs/signal/CHANGELOG.md.
 - 2026-12-10 (no new SIG ID): b2b_business_discovery live-run fixes in adapters/b2b_osm.py, b2b_web.py, b2b_discovery.py, b2b_http.py (SIG-18 adapters). See docs/signal/CHANGELOG.md.
+- 2026-12-10 (no new SIG ID): b2b adapters diagnostics + Mojeek fallback (SIG-18 adapters). See docs/signal/CHANGELOG.md.

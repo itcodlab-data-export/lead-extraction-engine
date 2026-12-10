@@ -69,3 +69,6 @@ APPROVED-BY-FAIZ: 2026-11-26 PR4 protected files ok
 
 ## 2026-12-10 Signal b2b_business_discovery live fixes (isolated paths, no legacy change)
 - First live run found 0 businesses: the public Overpass server refused our IP and Bing result links were not decoded. Added Overpass mirrors, Bing redirect decoding, directory/listicle filtering, count-only diagnostics. Details: docs/signal/CHANGELOG.md.
+
+## 2026-12-10 b2b_business_discovery run-5 diagnostics
+- Run 5 (all keys set) again saved 0 leads and Render logs showed nothing. Connector now logs stage counts at WARNING (visible on Render) and adds Mojeek as a second search fallback. Details: docs/signal/CHANGELOG.md.

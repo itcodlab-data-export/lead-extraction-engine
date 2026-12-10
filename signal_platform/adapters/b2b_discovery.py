@@ -47,17 +47,20 @@ def _queries(icp):
 
 def _from_web(icp, s, ok, seen, workers=4):
     words, out, segs = _words(icp), [], icp.get("target_buyer_segments") or icp.get("target_keywords") or []
+    st = {"roots": 0, "contact": 0, "kept": 0}
     for q, city in _queries(icp):
         if not ok(): break
-        roots = [r for r in web.search(s, q) if web.domain(r) not in seen][:6]
+        roots = [r for r in web.search(s, q) if web.domain(r) not in seen][:6]; st["roots"] += len(roots)
         with ThreadPoolExecutor(workers) as ex: pages = list(ex.map(lambda r: web.contacts(s, r) if ok() else None, roots))
         for root, got in zip(roots, pages):
             d = web.domain(root)
-            if not got or d in seen or not (got["email"] or got["phone"]) or web.LISTY.search(got["title"]): continue
-            if not any(w in (got["text"] + " " + d).lower() for w in words): continue
-            seen.add(d)
+            if not got or d in seen or not (got["email"] or got["phone"]): continue
+            st["contact"] += 1
+            if web.LISTY.search(got["title"]) or not any(w in (got["text"] + " " + d).lower() for w in words): continue
+            seen.add(d); st["kept"] += 1
             name = re.split(r"\s[|\-–:]\s", got["title"])[0].strip() or d
             out.append((name, got, next((x for x in segs if any(w in x.lower() for w in words)), segs[0] if segs else ""), city))
+    log.warning("b2b web: sites_found=%d with_contact=%d kept=%d", st["roots"], st["contact"], st["kept"])
     return out
 
 def fetch(icp, deadline, s=None, workers=4):
@@ -66,6 +69,7 @@ def fetch(icp, deadline, s=None, workers=4):
     cap, sigs, seen = max(60, 3 * int(icp.get("target_lead_count") or 20)), [], set()
     try:
         pairs = _from_osm(icp, s, ok)[:cap]
+        log.warning("b2b osm: businesses=%d", len(pairs))
         with ThreadPoolExecutor(workers) as ex:
             for (b, seg), c in zip(pairs, ex.map(lambda p: _fill(s, p[0]) if ok() else {"email": "", "phone": "", "website": ""}, pairs)):
                 key = web.domain(c["website"]) or b["company"].lower()
@@ -78,5 +82,5 @@ def fetch(icp, deadline, s=None, workers=4):
             sigs.append(_signal(name, "company website", city, seg, got, got["website"]))
     except Exception:
         pass
-    log.info("b2b discovery: %d signals (osm+web)", len(sigs))
+    log.warning("b2b discovery: %d signals (osm+web)", len(sigs))
     return sigs[:cap]
