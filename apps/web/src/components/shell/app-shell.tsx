@@ -7,6 +7,7 @@ import { api, token, type Me } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { SessionContext } from "./session";
 import { Button } from "@/components/ui/button";
+import { SignalBrandLogo } from "@/components/ui/signal-brand-logo";
 
 /** TopGlassNav - sticky frosted bar, pill tabs, tenant pill, static bell, gear shortcut, user menu. */
 const NAV = [
@@ -36,9 +37,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="ambient-wash" aria-hidden />
       <header className="glass-bar sticky top-0 z-30 border-b border-[#E5E5EA]/80">
         <div className="mx-auto flex h-16 max-w-[1240px] items-center gap-4 px-4 sm:px-8">
-          <Link href="/" className="flex shrink-0 items-center gap-2 text-[15px] font-semibold tracking-[-0.01em] text-ink">
-            <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden><circle cx="9" cy="9" r="7" fill="none" stroke="#0071E3" strokeWidth="2" /><circle cx="9" cy="9" r="2.4" fill="#0071E3" /></svg>
-            The Signal
+          <Link href="/" className="flex shrink-0 items-center">
+            <SignalBrandLogo />
           </Link>
           <nav aria-label="Primary" className="hidden flex-1 items-center justify-center gap-1 lg:flex">
             {items.map(({ href, label }) => (

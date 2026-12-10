@@ -5,6 +5,7 @@ import { api, ApiError, token } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
+import { SignalBrandLogo } from "@/components/ui/signal-brand-logo";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -21,10 +22,10 @@ export default function LoginPage() {
     <div className="flex min-h-screen items-center justify-center px-4">
       <div className="ambient-wash" aria-hidden />
       <div className="w-full max-w-[440px]">
-        <h1 className="mb-1 text-center text-[32px] font-semibold tracking-[-0.025em] text-ink">The Signal</h1>
-        <p className="mb-8 text-center text-[15px] text-ink-2">Sign in to your workspace</p>
         <Card>
-          <CardContent className="pt-6">
+          <CardContent className="pt-8">
+            <div className="mb-6"><SignalBrandLogo variant="stacked" /></div>
+            <p className="mb-6 text-center text-[15px] text-ink-2">Sign in to your workspace</p>
             <form onSubmit={submit} className="space-y-4">
               <div><Label htmlFor="ws">Workspace ID</Label><Input id="ws" value={f.tenant_id} onChange={(e) => setF({ ...f, tenant_id: e.target.value })} placeholder="00000000-0000-0000-0000-000000000000" required /></div>
               <div><Label htmlFor="login">Login</Label><Input id="login" value={f.login} onChange={(e) => setF({ ...f, login: e.target.value })} autoComplete="username" required /></div>
