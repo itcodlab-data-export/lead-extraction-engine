@@ -13,6 +13,7 @@ Multi-tenant Universal Intent + CRM + Outreach + 3-Tier Learning OS, built besid
 - Neon Free contract: 100 CU-hrs/month, 1 GB storage, compute auto-suspends after 5 idle minutes. Idle-zero-poll: 0 queries while idle so compute suspends; one reconcile per 60 min.
 
 ## Layer 2 - Runtime (`signal_platform/runtime/`)
+Consumer loop (2026-12-10): `embed.py` (daemon thread started by the API lifespan) -> `scheduler.refill` -> `runner.run_campaign` (lease, connectors, `icp.py` relevance filter, atomic settle, finalize) -> `outbox.Publisher`.
 Weighted per-tenant fair queue (round-robin), 3-5 min staggered scheduler, stateless 2-pool workers (Fast HTTP/API pool, Heavy Browser pool), worker leases + watchdog (`STALE_WORKER -> QUEUED`, fencing_token+1), transactional outbox -> Redis Streams (XAUTOCLAIM pending recovery, DLQ), adaptive idle-zero-poll.
 Initial capacity targets (NOT load/soak tested yet): Fast pool 8-12 workers, Heavy browser pool 2-3, 150 MB RAM per browser worker, browser recycle every 25 pages.
 

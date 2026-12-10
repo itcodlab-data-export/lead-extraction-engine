@@ -16,3 +16,6 @@ Milestone 0 DONE. Milestone 1 DONE. Milestone 2 DONE. Milestone 3 DONE. Mileston
 
 ## Exact next action
 PR #9 (Glassmorphic Bento UI) merged 2026-12-10, live on Vercel production, verified on `/login` (ambient wash, frosted card, 0 console errors, 0 overflow at observed width). Brand logo integration (`feat/signal-brand-logo`, apps/web only, PR #10) built and locally verified 2026-12-10 - owner to review/merge; PR #10 checks all green (Vercel/gate/gates/web), owner merge pending. Client/Customer ICP allocator (migration 007, built on top of `feat/signal-brand-logo` since PR #10 was still open) committed 2026-12-10 - see CHANGELOG. Remaining HITL items unchanged: live env vars for unconfigured integrations (see docs/signal/CHANGELOG.md 2026-12-10 entries for exact non-secret names) - Google Sheets export needs `GOOGLE_SA_JSON`+`SIGNAL_SHEET_ID` (server env, HITL only, Claude will never create/enter this secret); then load/soak tests before any production claim.
+
+## Update 2026-12-10 (campaign runner)
+Campaign runner built (`feat/signal-campaign-runner`, signal_platform/runtime only): live `QUEUED` campaigns were never consumed; an embedded worker thread (started from the API lifespan) now runs them. Needs owner merge + Render redeploy. Legacy sources are not toy-specific, so ICP-filtered yield may be low; email is not SMTP-verified.
