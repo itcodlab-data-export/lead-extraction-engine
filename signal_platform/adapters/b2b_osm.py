@@ -6,7 +6,8 @@ from signal_platform.adapters import b2b_http as http
 log = logging.getLogger("signal.b2b")
 
 ENDPOINTS = ("https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter",
-             "https://overpass.private.coffee/api/interpreter", "https://overpass.openstreetmap.fr/api/interpreter")
+             "https://overpass.private.coffee/api/interpreter", "https://overpass.openstreetmap.fr/api/interpreter",
+             "https://overpass.osm.ch/api/interpreter", "https://overpass.nchc.org.tw/api/interpreter")
 CATEGORIES = (  # (trigger words in segment/keyword text, label, OSM tag filters)
     (("builder", "developer", "real estate", "construction", "property"), "real estate builder developer",
      (("office", "estate_agent"), ("office", "construction_company"), ("craft", "builder"), ("office", "property_management"))),
@@ -59,13 +60,15 @@ def search(icp, s, deadline_ok=lambda: True, per_city=40):
         for c in cats:
             if any(tags.get(k) == v for k, v in c[2]): return c[1]
         return cats[0][1]
+    dead = 0
     for city in cities(icp):
-        if not deadline_ok(): break
+        if not deadline_ok() or dead >= 2: break
         for ep in ENDPOINTS:
             raw = http.post_text(s, ep, data={"data": query(city, cats, per_city)})
             try: data = json.loads(raw) if raw else None
             except ValueError: data = None
             if isinstance(data, dict) and "elements" in data:
-                res += parse(data, city, label_for); break
+                res += parse(data, city, label_for); dead = 0; break
             log.warning("osm endpoint %s gave no data (%s)", ep.split("/")[2], "banned/error" if raw else "no response")
+        else: dead += 1
     return res

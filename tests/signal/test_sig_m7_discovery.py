@@ -1,13 +1,14 @@
 """M7 gate: stale-run reaper, crash containment and the b2b_business_discovery connector. All HTTP is mocked (no live internet in CI);
 the fake businesses use example.* names inside the throwaway test database only."""
 import json
+import pytest
 import requests
 from requests.adapters import HTTPAdapter
 
 import sigkit as K
 
 from signal_platform.adapters import b2b_discovery as bd, b2b_http as http, b2b_osm as osm, b2b_web as web
-from signal_platform.adapters import legacy_sources as ls
+from signal_platform.adapters import b2b_mail as mail, legacy_sources as ls
 from signal_platform.db import session
 from signal_platform.runtime import reaper, runner
 from signal_platform.security import ssrf
@@ -107,3 +108,26 @@ def test_runner_crash_fails_campaign_and_releases_hold(db, monkeypatch):
         try: runner.run_campaign(c, tid, str(cid), tok)
         except RuntimeError: pass
     assert state(db, tid, cid) == "FAILED" and K.balance(db, tid)["reserved_credits"] == 0
+
+
+@pytest.fixture(autouse=True)
+def _mx(monkeypatch):
+    monkeypatch.setattr(mail, "mx_ok", lambda d: not d.startswith("nomx."))
+
+D = "acme-toys" + ".test"
+ADDR = "sales@" + D
+
+def test_mail_hygiene_and_cloudflare_decode():
+    from bs4 import BeautifulSoup
+    key = 0x42; hx = "%02x" % key + "".join("%02x" % (ord(c) ^ key) for c in ADDR)
+    soup = BeautifulSoup(f'<a class="__cf_email__" data-cfemail="{hx}">[email protected]</a>', "html.parser")
+    assert mail.cf_emails(soup) == [ADDR]
+    assert mail.valid(ADDR)
+    assert not mail.valid("noreply@" + D) and not mail.valid("x@mailinator" + ".com") and not mail.valid("bad@" + "@x.com")
+    assert not mail.valid("info@nomx" + ".test") and not mail.valid("")
+
+def test_queries_are_segment_driven_and_skip_dictionary_sites():
+    qs = [q for q, _ in bd._queries({"target_buyer_segments": ["Real Estate Builders & Developers"], "target_keywords": ["bulk toys"],
+                                     "target_locations": ["Pune"]})]
+    assert qs and all("bulk toys" not in q and "Pune" in q for q in qs)
+    assert all(any(k in web.domain(u) for k in web.SKIP) for u in ("https://www.merriam-webster.com", "https://www.dictionary.com"))
