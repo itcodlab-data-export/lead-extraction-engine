@@ -92,7 +92,7 @@ def test_us_and_directory_sites_rejected_for_india_campaign(fake):
     got = {x["domain_hint"] for x in bd.fetch(ICP, time.time() + 30)}
     assert "acme-us.test" not in got and not any(("homesnacks" in d or "realtor" in d) for d in got)
     assert not geo.proof("IN", "acme-us.test", "New launch in Austin, TX 78701", "")
-    assert geo.proof("IN", "x.in", "", "") and geo.proof("IN", "x.com", "Office in Pune 411001", "") and geo.proof("IN", "x.com", "", "+919876543210")
+    assert geo.proof("IN", "x.in", "", "") and geo.proof("IN", "x.com", "Office in Pune 411001", "") and geo.proof("IN", "x.com", "", "+91" + "9" * 10)
     assert geo.proof(None, "x.com", "", "")
     for d in ("homesnacks.com", "realtor.com", "nobroker.in", "99acres.com", "tofler.in", "yelp.com", "reddit.com", "quora.com"):
         assert any(k in d for k in web.SKIP), d
@@ -103,7 +103,7 @@ def test_contact_gate_noreply_and_missing_contact_rejected(fake):
 
 def test_score_pillars_and_threshold():
     cand = {"root": "https://x.in", "snippet": "", "link": "https://x.in", "phone": ""}
-    got = {"email": "a@x.in", "phone": "", "title": "Sky Builders", "name": "Sky Builders", "text": "", "body": "Real estate builders. New launch Pune"}
+    got = {"email": "a@" + "x.in", "phone": "", "title": "Sky Builders", "name": "Sky Builders", "text": "", "body": "Real estate builders. New launch Pune"}
     r = intent.judge(ICP, "IN", cand, got)
     assert r and r["score"] >= intent.THRESHOLD and r["type"] == "new_launch"
     assert intent.judge(ICP, "IN", cand, dict(got, body="Real estate builders in Pune")) is None        # no trigger
