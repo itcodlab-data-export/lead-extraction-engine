@@ -10,16 +10,22 @@ export interface Overview {
   credits: { balance: number; reserved: number; available: number };
   quota: { daily_credit_cap: number; consumed_today: number; daily_lock_quota: number; max_concurrent_campaigns: number; tier: string };
 }
+export interface Icp {
+  target_buyer_segments?: string[]; target_keywords?: string[]; target_locations?: string[];
+  target_lead_count?: number | null; required_contact_fields?: string[];
+}
+export interface Client { id: string; name: string; offering: string | null; created_at: string }
 export interface Campaign {
   id: string; name: string; state: string; campaign_mode: "B2B" | "B2C"; country_code: string | null; state_slug: string | null;
   city_slug: string | null; max_signal_age_days: number; exclusivity_days: number; recipe: { connectors?: string[] };
+  client_id: string | null; icp: Icp;
   accepted: number; rejected: number; dlq: number; created_at: string;
   hold?: { reserved_amount: number; consumed_amount: number; status: string } | null;
 }
 export interface Lead {
   id: string; full_name: string | null; role_title: string | null; email: string | null; phone: string | null; profile_url: string | null;
   crm_stage: Stage; reaction_tag: string | null; rating_stars: number | null; not_my_buyer: boolean; origin_class: string;
-  country_code: string | null; company: string | null; domain: string | null; created_at: string; engaged_at: string | null;
+  country_code: string | null; company: string | null; domain: string | null; client: string | null; created_at: string; engaged_at: string | null;
   lock?: { locked_until: string | null; idle_release_at: string | null; won_shield_until: string | null; engaged_at: string | null } | null;
   won_shield?: string | null;
 }
@@ -83,6 +89,8 @@ export const api = {
   createCampaign: (v: Record<string, unknown>, key: string) =>
     req<{ id: string; state: string }>("/v1/campaigns", { method: "POST", body: body(v), headers: { "Idempotency-Key": key } }),
   campaignAction: (id: string, action: "pause" | "resume" | "cancel") => req<{ state: string }>(`/v1/campaigns/${id}/${action}`, { method: "POST" }),
+  clients: () => req<Client[]>("/v1/clients"),
+  createClient: (v: { name: string; offering?: string | null }) => req<Client>("/v1/clients", { method: "POST", body: body(v) }),
   leads: (q: Record<string, string | number | undefined>) => {
     const p = new URLSearchParams();
     Object.entries(q).forEach(([k, v]) => { if (v !== undefined && v !== "") p.set(k, String(v)); });

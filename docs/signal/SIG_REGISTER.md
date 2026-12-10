@@ -49,3 +49,5 @@ Columns: ID | Requirement | Implementation | Enforcement layer | Negative test |
 UI (Milestone 3) has no SIG ID; it is governed by `DESIGN_SYSTEM.md` + guard rules `ui_*` + Playwright.
 
 _2026-12-10: no SIG change — `signal_platform/requirements.txt` deploy-fix (missing `requests` dep) touched no signal behaviour; see docs/signal/CHANGELOG.md._
+
+_2026-12-10: no new SIG ID — additive feature on top of existing SIG-05/SIG-11/SIG-24: Client/Customer allocation + exact Lead Targeting Spec (ICP) per campaign. Migration `007_clients_icp.sql` (`clients` table, RLS; `campaigns.client_id`/`icp` nullable/defaulted columns, both backward compatible). `api/routes_clients.py` (tenant-scoped CRUD), `api/routes_campaigns.py` (client resolve-or-create, ICP persisted into `campaigns.icp`, `?client=` filter), `api/routes_leads.py` (`?client=` filter + `client` column via `campaign_deliveries`). Tests: `tests/signal/test_sig_m5_client_icp.py` (idempotent double-apply, tenant isolation, ICP persistence, lead filtering). See docs/signal/CHANGELOG.md._

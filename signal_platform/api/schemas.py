@@ -21,6 +21,18 @@ class CampaignCreate(Strict):
     max_signal_age_days: int = Field(default=30, ge=1, le=365)
     exclusivity_days: int = Field(default=30, ge=30, le=365)
     allow_resignal: bool = True
+    client_id: str | None = Field(default=None, min_length=36, max_length=36)
+    client_name: str | None = Field(default=None, max_length=200)
+    client_offering: str | None = Field(default=None, max_length=500)
+    target_buyer_segments: list[str] = Field(default_factory=list, max_length=20)
+    target_keywords: list[str] = Field(default_factory=list, max_length=30)
+    target_locations: list[str] = Field(default_factory=list, max_length=30)
+    target_lead_count: int | None = Field(default=None, ge=1, le=100000)
+    required_contact_fields: list[Literal["email", "phone", "website"]] = Field(default_factory=list, max_length=3)
+
+class ClientCreate(Strict):
+    name: str = Field(min_length=1, max_length=200)
+    offering: str | None = Field(default=None, max_length=500)
 
 class LeadPatch(Strict):
     crm_stage: Literal["New", "Contacted", "Qualified", "Won", "Lost"] | None = None

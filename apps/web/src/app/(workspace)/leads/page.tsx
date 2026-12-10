@@ -1,5 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { createColumnHelper, flexRender, getCoreRowModel, useReactTable, type SortingState } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp, Table2 } from "lucide-react";
 import { GlassEmptyState } from "@/components/ui/glass-empty-state";
@@ -12,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { Stars } from "@/components/ui/stars";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -24,7 +26,10 @@ const STAGE_TONE: Record<string, "neutral" | "blue" | "green" | "amber" | "red">
 export default function LeadsPage() {
   const me = useSession();
   const stages = useApi(api.insights);
+  const clients = useApi(api.clients);
+  const searchParams = useSearchParams();
   const [stage, setStage] = useState("All");
+  const [client, setClient] = useState(searchParams.get("client") ?? "All");
   const [q, setQ] = useState("");
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
@@ -32,12 +37,13 @@ export default function LeadsPage() {
   const [sel, setSel] = useState<string | null>(null);
   const size = 20;
   const s = sorting[0];
-  const data = useApi(() => api.leads({ stage: stage === "All" ? undefined : stage, q: query, page, size,
-    sort: SORT_KEY[s?.id ?? "created_at"], order: s?.desc ? "desc" : "asc" }), [stage, query, page, s?.id, s?.desc]);
+  const data = useApi(() => api.leads({ stage: stage === "All" ? undefined : stage, client: client === "All" ? undefined : client, q: query, page, size,
+    sort: SORT_KEY[s?.id ?? "created_at"], order: s?.desc ? "desc" : "asc" }), [stage, client, query, page, s?.id, s?.desc]);
   const columns = useMemo(() => [
     col.accessor("full_name", { header: "Name", cell: (i) => <span className="font-medium">{i.getValue() ?? "—"}</span> }),
     col.accessor("role_title", { header: "Role", enableSorting: false, meta: { wide: true }, cell: (i) => <span className="text-ink-2">{i.getValue() ?? "—"}</span> }),
     col.accessor("company", { header: "Company", cell: (i) => i.getValue() ?? "—" }),
+    col.accessor("client", { header: "Client", enableSorting: false, meta: { wide: true }, cell: (i) => i.getValue() ? <Badge tone="outline">{i.getValue()}</Badge> : <span className="text-ink-3">—</span> }),
     col.accessor("crm_stage", { header: "Stage", cell: (i) => <Badge tone={STAGE_TONE[i.getValue()]}>{i.getValue()}</Badge> }),
     col.accessor("rating_stars", { header: "Rating", cell: (i) => <Stars value={i.getValue()} /> }),
     col.accessor("created_at", { header: "Added", meta: { wide: true }, cell: (i) => <span className="num text-[13px] text-ink-2">{fmtDate(i.getValue())}</span> }),
@@ -63,10 +69,16 @@ export default function LeadsPage() {
         <Tabs value={stage} onValueChange={(v) => { setStage(v); setPage(1); }}>
           <TabsList>{["All", ...STAGES].map((x) => <TabsTrigger key={x} value={x}>{x}</TabsTrigger>)}</TabsList>
         </Tabs>
-        <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); setQuery(q); setPage(1); }}>
-          <Input aria-label="Search leads" placeholder="Search name, company, role" value={q} onChange={(e) => setQ(e.target.value)} className="md:w-[280px]" />
-          <Button type="submit" variant="secondary">Search</Button>
-        </form>
+        <div className="flex flex-wrap gap-2">
+          {clients.data?.length ? (
+            <Select ariaLabel="Client" value={client} onValueChange={(v) => { setClient(v); setPage(1); }} className="w-[180px]"
+              options={[{ value: "All", label: "All clients" }, ...clients.data.map((c) => ({ value: c.id, label: c.name }))]} />
+          ) : null}
+          <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); setQuery(q); setPage(1); }}>
+            <Input aria-label="Search leads" placeholder="Search name, company, role" value={q} onChange={(e) => setQ(e.target.value)} className="md:w-[280px]" />
+            <Button type="submit" variant="secondary">Search</Button>
+          </form>
+        </div>
       </div>
       <Card>
         <Table>
@@ -86,7 +98,7 @@ export default function LeadsPage() {
               <TR key={r.id} data-testid="lead-row" className="cursor-pointer hover:bg-canvas" onClick={() => setSel(r.original.id)}>
                 {r.getVisibleCells().map((c) => <TD key={c.id} className={(c.column.columnDef.meta as { wide?: boolean } | undefined)?.wide ? "hidden md:table-cell" : undefined}>{flexRender(c.column.columnDef.cell, c.getContext())}</TD>)}
               </TR>))}
-            {!data.loading && !data.data?.items.length ? <TR><TD colSpan={6} className="p-0"><GlassEmptyState icon={Table2} title="No leads match" hint="Try a different stage or search term." /></TD></TR> : null}
+            {!data.loading && !data.data?.items.length ? <TR><TD colSpan={7} className="p-0"><GlassEmptyState icon={Table2} title="No leads match" hint="Try a different stage or search term." /></TD></TR> : null}
           </TBody>
         </Table>
         <div className="flex items-center justify-between border-t border-hairline px-4 py-3 text-[13px] text-ink-2">

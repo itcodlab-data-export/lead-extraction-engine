@@ -54,3 +54,6 @@ APPROVED-BY-FAIZ: 2026-11-26 PR4 protected files ok
 
 ## 2026-12-10 Signal v2.3 brand logo (isolated paths, no legacy change)
 - Added owner-supplied "The Signal — by IT Cod Lab" brand mark (apps/web/public/brand/) and SignalBrandLogo component wired into navbar, /login, favicon and page title. Legacy engine unchanged; details: docs/signal/CHANGELOG.md.
+
+## 2026-12-10 Signal v2.3 client/ICP allocator (isolated paths, no legacy change)
+- Added Client/Customer allocation + exact Lead Targeting Spec (ICP) per campaign (migration 007, additive/backward-compatible). Legacy engine unchanged; details: docs/signal/CHANGELOG.md.

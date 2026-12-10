@@ -6,7 +6,20 @@ from signal_platform.db import session, credits, state_machine as sm, idempotenc
 
 router = APIRouter(prefix="/v1/campaigns")
 COLS = """id, name, state, fencing_token, campaign_mode, country_code, state_slug, city_slug, max_signal_age_days, exclusivity_days,
-          recipe, created_at, updated_at"""
+          recipe, client_id, icp, created_at, updated_at"""
+
+def _resolve_client(t, tenant_id, body):
+    """Existing client_id wins; otherwise an inline client_name creates-or-reuses one by (tenant, name). Returns id or None."""
+    if body.client_id:
+        row = t.execute("SELECT id FROM clients WHERE id = %s", (body.client_id,)).fetchone()
+        if not row: raise HTTPException(422, {"preflight": ["unknown client_id"]})
+        return row["id"]
+    if body.client_name:
+        row = t.execute("SELECT id FROM clients WHERE name = %s", (body.client_name,)).fetchone()
+        if row: return row["id"]
+        return t.execute("INSERT INTO clients (tenant_id, name, offering) VALUES (%s, %s, %s) RETURNING id",
+                         (tenant_id, body.client_name, body.client_offering)).fetchone()["id"]
+    return None
 
 def _counts(t, cid):
     r = t.execute("""SELECT count(*) FILTER (WHERE status = 'ACCEPTED') AS accepted, count(*) FILTER (WHERE status = 'REJECTED') AS rejected,
@@ -20,11 +33,16 @@ def create(body: schemas.CampaignCreate, p=Depends(deps.ADMINS), c=Depends(deps.
         problems = preflight.check(t, p.tenant_id, body)
         if problems: raise HTTPException(422, {"preflight": problems})
         ind = t.execute("SELECT primary_industry_id AS i FROM tenants WHERE id = %s", (p.tenant_id,)).fetchone()["i"]  # admin-locked
+        client_id = _resolve_client(t, p.tenant_id, body)
+        icp = {"target_buyer_segments": body.target_buyer_segments, "target_keywords": body.target_keywords,
+               "target_locations": body.target_locations, "target_lead_count": body.target_lead_count,
+               "required_contact_fields": body.required_contact_fields}
         cid = t.execute("""INSERT INTO campaigns (tenant_id, name, industry_id, campaign_mode, country_code, state_slug, city_slug,
-                           max_signal_age_days, exclusivity_days, allow_resignal, recipe) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb) RETURNING id""",
+                           max_signal_age_days, exclusivity_days, allow_resignal, recipe, client_id, icp)
+                           VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s::jsonb) RETURNING id""",
                         (p.tenant_id, body.name, ind, body.campaign_mode, body.country_code, body.state_slug, body.city_slug,
                          body.max_signal_age_days, body.exclusivity_days, body.allow_resignal,
-                         json.dumps({"connectors": body.connectors}))).fetchone()["id"]
+                         json.dumps({"connectors": body.connectors}), client_id, json.dumps(icp))).fetchone()["id"]
         tok = sm.transition(t, cid, 0, "CREATED", "VALIDATING")
         credits.reserve_credits(t, p.tenant_id, cid, body.credits)
         tok = sm.transition(t, cid, tok, "VALIDATING", "RESERVED")
@@ -38,9 +56,11 @@ def create(body: schemas.CampaignCreate, p=Depends(deps.ADMINS), c=Depends(deps.
         return work(t)
 
 @router.get("")
-def list_(p=Depends(deps.ANY_ROLE), c=Depends(deps.conn)):
+def list_(client: str | None = None, p=Depends(deps.ANY_ROLE), c=Depends(deps.conn)):
     with session.tenant_tx(c, p.tenant_id, p.role) as t:
-        rows = t.execute(f"SELECT {COLS} FROM campaigns ORDER BY created_at DESC LIMIT 200").fetchall()
+        where, args = "", []
+        if client: where, args = " WHERE client_id = %s", [client]
+        rows = t.execute(f"SELECT {COLS} FROM campaigns{where} ORDER BY created_at DESC LIMIT 200", args).fetchall()
         return [{**r, **_counts(t, r["id"])} for r in rows]
 
 def _get(t, cid):

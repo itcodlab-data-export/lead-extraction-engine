@@ -8,6 +8,8 @@ import { Segmented } from "@/components/ui/segmented";
 import { Select } from "@/components/ui/select";
 import { toast } from "@/components/ui/sonner";
 import { cn } from "@/lib/utils";
+import { useApi } from "@/lib/use-api";
+import { ClientIcpSection, emptyIcp, icpPayload, type IcpForm } from "./client-icp-section";
 
 const COUNTRIES = [{ value: "ANY", label: "Any country" }, { value: "US", label: "United States" }, { value: "IN", label: "India" }];
 
@@ -15,6 +17,8 @@ export function CampaignBuilder({ open, onOpenChange, connectors, industry, onCr
   open: boolean; onOpenChange: (v: boolean) => void; connectors: Connector[]; industry: string | null; onCreated: () => void;
 }) {
   const [f, setF] = useState({ name: "", credits: 50, mode: "B2B" as "B2B" | "B2C", country: "ANY", state: "", city: "", age: 30, picks: [] as string[] });
+  const [icp, setIcp] = useState<IcpForm>(emptyIcp());
+  const clients = useApi(api.clients);
   const [problems, setProblems] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const toggle = (n: string) => setF({ ...f, picks: f.picks.includes(n) ? f.picks.filter((x) => x !== n) : [...f.picks, n] });
@@ -22,9 +26,10 @@ export function CampaignBuilder({ open, onOpenChange, connectors, industry, onCr
     setBusy(true); setProblems([]);
     try {
       await api.createCampaign({ name: f.name, connectors: f.picks, credits: f.credits, campaign_mode: f.mode,
-        country_code: f.country === "ANY" ? null : f.country, state_slug: f.state || null, city_slug: f.city || null, max_signal_age_days: f.age },
+        country_code: f.country === "ANY" ? null : f.country, state_slug: f.state || null, city_slug: f.city || null, max_signal_age_days: f.age,
+        ...icpPayload(icp) },
         `ui-${crypto.randomUUID()}`);
-      toast.success("Campaign queued"); onOpenChange(false); onCreated();
+      toast.success("Campaign queued"); onOpenChange(false); onCreated(); clients.reload();
     } catch (e) {
       const d = e instanceof ApiError ? (e.detail as { preflight?: string[] }) : null;
       setProblems(d?.preflight ?? [e instanceof Error ? e.message : "Could not create campaign"]);
@@ -34,6 +39,7 @@ export function CampaignBuilder({ open, onOpenChange, connectors, industry, onCr
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent title="New campaign" description="Pre-flight checks credits, quotas and sources before anything is reserved." className="max-w-[560px]">
         <div className="space-y-4">
+          <ClientIcpSection clients={clients.data ?? []} f={icp} setF={setIcp} />
           <div><Label htmlFor="cname">Name</Label><Input id="cname" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Q1 performance marketers" /></div>
           <div className="grid grid-cols-2 gap-3">
             <div><Label>Industry cluster</Label><div className="flex h-10 items-center rounded-[12px] border border-hairline bg-canvas px-3 text-[14px] text-ink-2">{industry?.replace(/_/g, " ") ?? "—"}</div></div>

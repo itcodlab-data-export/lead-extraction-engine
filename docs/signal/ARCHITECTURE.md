@@ -23,8 +23,8 @@ JWT verification + RBAC (SUPER_ADMIN, TENANT_ADMIN, MEMBER); tenant only from th
 Read-only wrappers over legacy sources/enrichment (`memory/LEGACY_INVENTORY.md`), Sheets outbox (batched, 429 backoff, idempotent upsert), CSV/Excel exporter.
 
 ## Layer 5 - API (`signal_platform/api/`)
-Run: `SIGNAL_APP_DSN=... JWT_SECRET=... SIGNAL_REDIS_URL=... uvicorn signal_platform.api.app:create_app --factory`. Modules: deps, schemas, preflight, routes_core, routes_campaigns, routes_stream (SSE), routes_leads, routes_data (exports+blocklist), routes_admin, routes_dev.
-FastAPI: overview/credits, campaigns (+SSE with Last-Event-ID replay, Postgres fallback), leads CRM, exports, blocklist, super admin, read-only developer console.
+Run: `SIGNAL_APP_DSN=... JWT_SECRET=... SIGNAL_REDIS_URL=... uvicorn signal_platform.api.app:create_app --factory`. Modules: deps, schemas, preflight, routes_core, routes_campaigns, routes_clients, routes_stream (SSE), routes_leads, routes_data (exports+blocklist), routes_admin, routes_dev.
+FastAPI: overview/credits, campaigns (+SSE with Last-Event-ID replay, Postgres fallback), client/ICP allocation (migration `007_clients_icp.sql`: `clients` table + `campaigns.client_id`/`icp` columns, tenant-RLS, additive/nullable), leads CRM (+client filter via campaign_deliveries), exports, blocklist, super admin, read-only developer console.
 
 ## Layer 6 - Product modules
 Migration `006_crm_ai_outreach.sql`: meta_pages, meta_lead_events, capi_events (unique event_id), signal_catalog, ai_judgements, learning_benchmarks (DB CHECK k>=5, influence<=0.15), mail_vault (ciphertext column not readable by signal_app), whatsapp_accounts, dnc_entries; definer functions tenant_for_meta_page, learning_tenant_stats.

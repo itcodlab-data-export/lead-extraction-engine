@@ -125,5 +125,5 @@ def test_super_admin_tenant_lifecycle_and_console(world):
     assert any(t["id"] == tid and t["industry"] == "healthcare" for t in c.get("/v1/admin/tenants", headers=s).json())
     assert {x["name"] for x in c.get("/v1/admin/connectors", headers=s).json()} >= {"hiring", "funding"}
     con = c.get("/v1/dev/console", headers=s).json()
-    assert con["version"] == "2.3.0" and con["migration_revision"] == "006" and len(con["sig_register"]) == 40
+    assert con["version"] == "2.3.0" and con["migration_revision"] == "007" and len(con["sig_register"]) == 40
     assert c.post("/v1/dev/console", headers=s).status_code == 405
