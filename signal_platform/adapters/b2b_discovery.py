@@ -4,7 +4,7 @@ enriched on its own website and kept only if b2b_intent.judge passes (buyer segm
 sources; nothing is invented. Pure orchestration: HTTP lives in b2b_http, parsing in b2b_osm / b2b_web."""
 import logging, re, time
 from concurrent.futures import ThreadPoolExecutor
-from signal_platform.adapters import b2b_geo as geo, b2b_http as http, b2b_intent as intent, b2b_osm as osm, b2b_search as search, b2b_serper as serper, b2b_web as web
+from signal_platform.adapters import b2b_outreach as outreach, b2b_geo as geo, b2b_http as http, b2b_intent as intent, b2b_osm as osm, b2b_search as search, b2b_serper as serper, b2b_web as web
 
 NAME = "b2b_business_discovery"
 log = logging.getLogger("signal.b2b")
@@ -39,36 +39,70 @@ def _signal(name, c, got, r):
     return {"source_platform": NAME, "source_url": got["website"], "company": name, "country": "INDIA", "people": [],
             "signal": f"{name} - {seg} in {c['city']} | intent: {r['type']} - {r['snippet']}", "evidence": c.get("link") or got["website"],
             "domain_hint": web.domain(got["website"]), "contact": {"email": r["email"], "phone": r["phone"], "website": got["website"]},
-            "intent_signal_type": r["type"], "evidence_snippet": r["snippet"], "intent_score": r["score"], "segment": seg}
+            "intent_signal_type": r["type"], "evidence_snippet": r["snippet"], "intent_score": r["score"], "segment": seg,
+            "outreach": outreach.build(r["icp"], name, seg, r["type"], r["snippet"], r["text"], got["website"], c.get("city", ""))}
 
-def _judge(icp, cc, cands, s, ok, seen, cap, workers):
+class Feed:
+    """Thread-safe hand-off of accepted signals + live funnel counters from the discovery thread to the runner (incremental save)."""
+    def __init__(self):
+        import queue; self.q, self.done, self.cancel = queue.Queue(), False, False
+        self.stats = {"candidates": 0, "crawled": 0, "contacts": 0, "filtered_out": 0, "accepted": 0, "stage": "Discovering Queries"}
+    def put(self, sig): self.q.put(sig); self.stats["accepted"] += 1
+
+def _one(s, c, cc, icp, ok, seen, feed):
+    """Crawl + judge ONE candidate; returns its signal or None. Counters update as it goes."""
+    d = web.domain(c["root"])
+    got = web.contacts(s, c["root"]) if ok() else None
+    if feed: feed.stats["crawled"] += 1
+    if not got or not (got["email"] or got["phone"] or c.get("phone")):
+        if feed: feed.stats["filtered_out"] += 1
+        return None
+    if feed: feed.stats["contacts"] += 1
+    name = (got["name"] or re.split(r"\s[|\-–:]\s", got["title"])[0]).strip()
+    r = None if not name or web.LISTY.search(got["title"]) else intent.judge(icp, cc, c, got)
+    if not r:
+        if feed: feed.stats["filtered_out"] += 1
+        return None
+    return _signal(name, c, got, r)
+
+def _judge(icp, cc, cands, s, ok, seen, cap, workers, feed=None):
     out, st = [], {"roots": len(cands), "contact": 0}
+    if feed: feed.stats["stage"] = "Crawling Sites & Contacts"
+    uniq, once = [], set(seen)                                   # dedupe domains BEFORE crawling
+    for c in cands:
+        if web.domain(c["root"]) not in once: once.add(web.domain(c["root"])); uniq.append(c)
+    cands = uniq; seen.update(once)                               # every crawled domain is remembered across rounds
     with ThreadPoolExecutor(workers) as ex:
         for i in range(0, len(cands), workers * 2):
             if not ok() or len(out) >= cap: break
-            batch = [c for c in cands[i:i + workers * 2] if web.domain(c["root"]) not in seen]
-            for c, got in zip(batch, ex.map(lambda c: web.contacts(s, c["root"]) if ok() else None, batch)):
-                if not got or not (got["email"] or got["phone"] or c.get("phone")): continue
-                st["contact"] += 1
-                name = (got["name"] or re.split(r"\s[|\-–:]\s", got["title"])[0]).strip()
-                if not name or web.LISTY.search(got["title"]): continue
-                r = intent.judge(icp, cc, c, got)
-                if r: seen.add(web.domain(c["root"])); out.append(_signal(name, c, got, r))
+            batch = cands[i:i + workers * 2]
+            for c, sig in zip(batch, ex.map(lambda c: _one(s, c, cc, icp, ok, seen, feed), batch)):
+                if sig and len(out) < cap:
+                    out.append(sig)
+                    if feed: feed.put(sig)                        # saved by the runner right now, not at the end
+    if feed: st["contact"] = feed.stats["contacts"]
     log.warning("b2b web: sites_found=%d with_contact=%d kept=%d", st["roots"], st["contact"], len(out))
     return out
 
-def fetch(icp, deadline, s=None, workers=6):
-    """Returns intent-verified signal dicts for real buyers (each with a public contact). Never raises; stops at `deadline` (epoch secs)."""
-    s, ok, icp = s or http.session(), (lambda: time.time() < deadline), icp or {}
+def fetch(icp, deadline, s=None, workers=14, sink=None, rnd=0, skip=()):
+    """Returns intent-verified signal dicts for real buyers (each with a public contact). Never raises; stops at `deadline` (epoch secs).
+    With `sink` (a Feed) every accepted signal is also pushed immediately so the runner can save it batch-by-batch."""
+    s, icp = s or http.session(), icp or {}
+    ok = lambda: time.time() < deadline and not (sink and sink.cancel)
     s.deadline, cc = deadline, geo.country(icp)
-    cap, sigs, seen = max(60, 3 * int(icp.get("target_lead_count") or 20)), [], set()
+    cap, sigs, seen = max(60, 3 * int(icp.get("target_lead_count") or 20)), [], (skip if isinstance(skip, set) else set(skip))
     try:
-        cands = serper.candidates(icp, s, cc, ok, 8) or _engines(icp, s, cc, ok, workers)
+        cands = serper.candidates(icp, s, cc, ok, 12, rnd) or _engines(icp, s, cc, ok, workers)
+        if sink: sink.stats["candidates"] = len(cands)
         log.warning("b2b candidates=%d", len(cands))
-        sigs = _judge(icp, cc, cands, s, ok, seen, cap, workers)
+        sigs = _judge(icp, cc, cands, s, ok, seen, cap, workers, sink)
         if len(sigs) < cap and ok():
-            sigs += _judge(icp, cc, _osm(icp, s, ok), s, ok, seen, cap - len(sigs), workers)
+            extra = _osm(icp, s, ok)
+            if sink: sink.stats["candidates"] += len(extra)
+            sigs += _judge(icp, cc, extra, s, ok, seen, cap - len(sigs), workers, sink)
     except Exception:
         pass
+    finally:
+        if sink: sink.done = True
     log.warning("b2b discovery: %d signals", len(sigs))
     return sigs[:cap]

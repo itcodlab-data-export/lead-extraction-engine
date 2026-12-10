@@ -21,7 +21,7 @@ SKIP += ("edustoke.", "kiddenz.", "proeves.", "educonnectin.", "preschooldekho."
 LISTY = re.compile(r"\b(best|top \d+|top ten|list of|directory|compare|reviews?|near me|fees|admissions?|schools? in|companies in|suppliers in|"
                    r"dealers in|manufacturers in|builders in|developers in|wholesalers in)\b", re.I)
 log = logging.getLogger("signal.b2b")
-PATHS = ("/", "/contact", "/contact-us", "/contactus", "/about", "/about-us")
+PATHS = ("/", "/contact", "/contact-us", "/contactus", "/enquiry", "/about", "/about-us")
 
 def domain(url):
     h = (urlsplit(url if "//" in url else "//" + url).hostname or "").lower()

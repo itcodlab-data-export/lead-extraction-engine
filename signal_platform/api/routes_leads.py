@@ -7,7 +7,7 @@ router = APIRouter(prefix="/v1/leads")
 SORTS = {"created_at": "ct.created_at", "name": "ct.full_name", "company": "co.name", "stage": "ct.crm_stage", "rating": "ct.rating_stars"}
 SELECT = """SELECT ct.id, ct.full_name, ct.role_title, ct.email_norm AS email, ct.phone_e164 AS phone, ct.profile_url, ct.crm_stage,
                    ct.reaction_tag, ct.rating_stars, ct.not_my_buyer, ct.origin_class, ct.country_code, ct.contacted_at, ct.engaged_at,
-                   ct.created_at, ct.industry_id, co.name AS company, co.root_domain AS domain, cl.name AS client
+                   ct.created_at, ct.industry_id, ct.outreach, co.name AS company, co.root_domain AS domain, cl.name AS client
             FROM contacts ct LEFT JOIN companies co ON co.id = ct.company_id
             LEFT JOIN LATERAL (SELECT cam.client_id, cam.id AS campaign_id FROM campaign_deliveries cd
                                 JOIN campaigns cam ON cam.id = cd.campaign_id
@@ -29,7 +29,14 @@ def list_(stage: str | None = None, client: str | None = None, q: str | None = Q
         total = t.execute(f"SELECT count(*) AS n FROM ({SELECT}{where}) x", args).fetchone()["n"]
         rows = t.execute(f"{SELECT}{where} ORDER BY {SORTS[sort]} {order} NULLS LAST, ct.id LIMIT %s OFFSET %s",
                          [*args, size, (page - 1) * size]).fetchall()
-    return {"total": total, "page": page, "size": size, "items": rows}
+    return {"total": total, "page": page, "size": size, "items": [_flat(r) for r in rows]}
+
+OUT_KEYS = ("signal_reason_type", "pain_or_achievement", "matched_terms", "evidence_snippet", "source_url", "outreach_hook")
+
+def _flat(r):
+    """Lead row + the six Outreach Intelligence fields as top-level keys (None / [] when a lead has none)."""
+    o = r.get("outreach") or {}
+    return {**{k: v for k, v in r.items() if k != "outreach"}, **{k: o.get(k, [] if k == "matched_terms" else None) for k in OUT_KEYS}}
 
 def _one(t, lid):
     r = t.execute(SELECT + " AND ct.id = %s", (lid,)).fetchone()
@@ -44,7 +51,7 @@ def get(lid: str, p=Depends(deps.ANY_ROLE), c=Depends(deps.conn)):
     with session.tenant_tx(c, p.tenant_id, p.role) as t:
         r = _one(t, lid)
         lock = t.execute("SELECT * FROM my_lock_status(%s, %s::smallint, %s)", (p.tenant_id, r["industry_id"], _hmacs(r))).fetchone()
-    return {**r, "lock": lock}
+    return {**_flat(r), "lock": lock}
 
 @router.patch("/{lid}")
 def patch(lid: str, body: schemas.LeadPatch, p=Depends(deps.ANY_ROLE), c=Depends(deps.conn)):

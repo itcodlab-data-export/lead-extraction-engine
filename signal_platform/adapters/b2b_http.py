@@ -8,9 +8,9 @@ from signal_platform.security import pinned_http, ssrf
 
 log = logging.getLogger("signal.b2b")
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
-TIMEOUT = 6
+TIMEOUT = 5
 MAX_BYTES = 500_000
-POLITE_SEC = 0.4
+POLITE_SEC = 0.1
 RESOLVER = socket.getaddrinfo          # tests swap this; production resolves once and pins the IP
 
 def session(adapter=None):

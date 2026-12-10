@@ -43,10 +43,10 @@ def judge(icp, cc, cand, got):
     name = got.get("name") or re.split(r"\s[|\-–:]\s", got.get("title", ""))[0]
     email = got["email"] if filt.mailbox_ok(got.get("email", ""), d) else ""
     if not (email or phone): return None
-    if filt.is_directory(text, d, name) or filt.is_seller(icp, d, name): return None
+    if filt.is_directory(text, d, name) or filt.is_seller(icp, d, name, text): return None
     if not geo.proof(cc, d, text, phone): return None
     seg_pts, seg = segment_fit(icp, text)
     tr_pts, typ, snip, _ = trigger(text)
     if not (seg_pts and tr_pts): return None
     score = seg_pts + tr_pts + 20 + (20 if email else 12)
-    return {"type": typ, "snippet": snip, "score": score, "segment": seg, "phone": phone, "email": email} if score >= THRESHOLD else None
+    return {"type": typ, "snippet": snip, "score": score, "segment": seg, "phone": phone, "email": email, "icp": icp, "text": text} if score >= THRESHOLD else None

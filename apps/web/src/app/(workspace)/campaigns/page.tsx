@@ -15,6 +15,7 @@ import { Stat } from "@/components/ui/stat";
 import { GlassEmptyState } from "@/components/ui/glass-empty-state";
 import { CampaignBuilder } from "./builder";
 import { CampaignDetail } from "./detail";
+import { LiveRunner } from "./live-runner";
 
 const RUNNING = new Set(["VALIDATING", "RESERVED", "RUNNING", "FINALIZING", "PAUSE_REQUESTED", "PAUSED"]);
 const DONE = new Set(["SUCCEEDED", "PARTIAL_SUCCESS"]);
@@ -31,6 +32,7 @@ export default function CampaignsPage() {
   const queued = rows.filter((c) => c.state === "CREATED" || c.state === "QUEUED").length;
   const active = rows.filter((c) => RUNNING.has(c.state)).length;
   const done = rows.filter((c) => DONE.has(c.state)).length;
+  const focus = rows.find((c) => RUNNING.has(c.state) || c.state === "QUEUED" || c.state === "CREATED") ?? rows[0];
   return (
     <>
       <PageHeader title="Campaigns" subtitle="Live telemetry for every signal run"
@@ -44,7 +46,8 @@ export default function CampaignsPage() {
           <Stat label="Completed" value={fmtNum(done)} />
         </CardContent>
       </Card>
-      <Card>
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <Card className="min-w-0 overflow-x-auto">
         <Table>
           <THead><TR><TH>Name</TH><TH>State</TH><TH>Mode</TH><TH className="text-right">Accepted</TH><TH className="text-right">Rejected</TH><TH className="text-right">DLQ</TH><TH>Sources</TH><TH>Created</TH></TR></THead>
           <TBody>
@@ -60,6 +63,8 @@ export default function CampaignsPage() {
           </TBody>
         </Table>
       </Card>
+      <LiveRunner run={focus} onFinished={list.reload} />
+      </div>
       <CampaignBuilder open={open} onOpenChange={setOpen} connectors={conns.data ?? []} industry={ov.data?.industry ?? null} onCreated={list.reload} />
       <CampaignDetail id={sel} onClose={() => setSel(null)} canEdit={canEdit} onChanged={list.reload} />
     </>

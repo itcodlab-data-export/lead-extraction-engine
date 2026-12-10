@@ -25,11 +25,11 @@ def _registry():
         reg[name] = (lambda f: (lambda deadline: f(deadline=deadline)))(fn)
     return reg
 
-def run_connector(name, budget_sec=120, icp=None):
+def run_connector(name, budget_sec=120, icp=None, sink=None, rnd=0, skip=()):
     """Run one legacy source (or the ICP-driven b2b_business_discovery) in isolation. Returns (signals, error_code or None). Never raises."""
     if name == b2b_discovery.NAME:
         try:
-            return b2b_discovery.fetch(icp or {}, time.time() + budget_sec), None
+            return b2b_discovery.fetch(icp or {}, time.time() + budget_sec, sink=sink, rnd=rnd, skip=skip), None
         except Exception as e:
             return [], type(e).__name__
     if not _installed: install_ssrf_guard()
@@ -54,7 +54,7 @@ def to_item(sig, now=None):
             "signal_fingerprint": _h(sig.get("signal"), sig.get("source_url"), sig.get("evidence")),
             "signal_occurred_at": now, "company_name": sig.get("company"), "domain_hint": sig.get("domain_hint") or "",
             "country_code": COUNTRY.get(str(sig.get("country", "")).upper()), "signal": sig.get("signal"),
-            "people": list(sig.get("people") or []), "contact": sig.get("contact")}
+            "people": list(sig.get("people") or []), "contact": sig.get("contact"), "outreach": sig.get("outreach")}
 
 def _contact_candidates(item):
     """b2b_business_discovery items already carry a real public contact: build the candidate without legacy auditing."""
@@ -65,7 +65,7 @@ def _contact_candidates(item):
     return [{"company_domain": dom, "company_name": item["company_name"], "full_name": None, "role_title": "Business contact",
              "email": c.get("email") or None, "phone": c.get("phone") or None, "profile_url": None, "origin_class": "PUBLIC_SIGNAL",
              "country_code": item["country_code"], "signal_fingerprint": item["signal_fingerprint"],
-             "signal_occurred_at": item["signal_occurred_at"], "industry_hint": item["signal"]}]
+             "signal_occurred_at": item["signal_occurred_at"], "industry_hint": item["signal"], "outreach": item.get("outreach")}]
 
 def enrich(item):
     """Legacy audit + stakeholders + email pattern -> list of PUBLIC_SIGNAL candidates (no SMTP probing)."""

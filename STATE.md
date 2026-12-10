@@ -75,3 +75,6 @@ Faiz: (1) add the approval line (see blocker 1) at the bottom of CHANGELOG.md on
 
 ## 2026-12-11 intent quality filters (PR #20)
 - b2b_filter.py rejects directory/marketplace pages, competitors (seller of the client's own keyword in name/domain) and role/foreign mailboxes before a lead is kept. Next: merge, Render deploy, Run 10, check yield and buyer share.
+
+## 2026-12-11 outreach intelligence, live runner, bulk extraction (PR #21)
+- Seller filter is maker-text based; discovery is parallel (14 workers) with page-2 Serper queries; leads save incrementally; migration 008 stores Outreach Intelligence per lead; Redis live progress + /campaigns Live Runner. Next: merge, Render deploy, Run 11.
