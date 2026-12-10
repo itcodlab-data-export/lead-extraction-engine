@@ -22,5 +22,5 @@ def check(c, tenant_id, body):
         miss = source_registry.missing_credentials(name)
         if miss: problems.append(f"connector {name} needs credentials: {', '.join(miss)}")
         row = c.execute("SELECT enabled FROM source_permissions WHERE tenant_id = %s AND connector_name = %s", (tenant_id, name)).fetchone()
-        if not row or not row["enabled"]: problems.append(f"connector {name} not enabled for this workspace")
+        if (row["enabled"] if row else name in source_registry.DEFAULT_ON) is not True: problems.append(f"connector {name} not enabled for this workspace")
     return problems

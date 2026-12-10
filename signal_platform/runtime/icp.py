@@ -12,12 +12,12 @@ def _stem(w):
     return w[:-1] if len(w) > 3 and w.endswith("s") else w
 
 def phrases(icp):
-    """Searchable phrases from target_keywords (any length) and target_buyer_segments (2+ words, split on ; and /)."""
+    """Searchable phrases from target_keywords (any length) and target_buyer_segments (2+ words, split on ; / , & and " and ")."""
     out = set()
     for k in (icp or {}).get("target_keywords") or []:
         if _norm(k): out.add(_norm(k))
     for seg in (icp or {}).get("target_buyer_segments") or []:
-        for part in re.split(r"[;/]", str(seg)):
+        for part in re.split(r"[;/,&]|\band\b", str(seg)):
             n = _norm(part)
             if len(n.split()) >= 2 or (len(n) >= 6 and n not in GENERIC): out.add(n)
     return sorted(out)

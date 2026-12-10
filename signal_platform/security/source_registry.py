@@ -14,7 +14,9 @@ REGISTRY = {  # name -> (pool, required env vars, signal category)
     "launches": ("FAST", (), "Launch"),
     "marketplaces": ("FAST", (), "Store_Listing"),
     "competitor_reviews": ("FAST", (), "Competitor_Complaint"),
+    "b2b_business_discovery": ("FAST", (), "B2B_Discovery"),   # ₹0, no key: OpenStreetMap + public web + first-party contact pages
 }
+DEFAULT_ON = frozenset({"b2b_business_discovery"})              # enabled for a tenant until it explicitly turns it off
 DISABLED = set(filter(None, os.environ.get("SIGNAL_DISABLED_CONNECTORS", "").split(",")))
 
 class SourceNotAllowed(PermissionError):
@@ -28,7 +30,7 @@ def check(c, tenant_id, name):
     if name not in REGISTRY or name in DISABLED: raise SourceNotAllowed("connector not available")
     if missing_credentials(name): raise SourceNotAllowed("connector credentials missing")
     row = c.execute("SELECT enabled FROM source_permissions WHERE tenant_id = %s AND connector_name = %s", (tenant_id, name)).fetchone()
-    if not row or not row["enabled"]: raise SourceNotAllowed("connector not enabled for tenant")
+    if (row["enabled"] if row else name in DEFAULT_ON) is not True: raise SourceNotAllowed("connector not enabled for tenant")
     return REGISTRY[name][0]
 
 def set_permission(c, tenant_id, name, enabled):

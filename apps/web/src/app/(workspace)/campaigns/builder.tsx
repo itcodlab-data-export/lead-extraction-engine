@@ -59,7 +59,7 @@ export function CampaignBuilder({ open, onOpenChange, connectors, industry, onCr
                 const usable = c.enabled && c.missing_credentials.length === 0;
                 return (
                   <Button key={c.name} type="button" size="sm" variant="secondary" disabled={!usable} aria-pressed={f.picks.includes(c.name)} onClick={() => toggle(c.name)}
-                    className={cn(f.picks.includes(c.name) && "border-primary bg-[#0071E3]/[0.06] text-[#0060C0]")}>{c.name.replace(/_/g, " ")}</Button>
+                    className={cn(f.picks.includes(c.name) && "border-primary bg-[#0071E3]/[0.06] text-[#0060C0]")}>{c.name.replace(/_/g, " ")}{c.free ? " · ₹0" : ""}</Button>
                 );
               })}
             </div>

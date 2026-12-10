@@ -50,8 +50,8 @@ def industries(p=Depends(deps.ANY_ROLE), c=Depends(deps.conn)):
 def connectors(p=Depends(deps.ANY_ROLE), c=Depends(deps.conn)):
     with session.tenant_tx(c, p.tenant_id, p.role) as t:
         on = {r["connector_name"]: r["enabled"] for r in t.execute("SELECT connector_name, enabled FROM source_permissions")}
-    return [{"name": n, "pool": v[0], "signal": v[2], "enabled": on.get(n, False),
-             "missing_credentials": source_registry.missing_credentials(n)} for n, v in source_registry.REGISTRY.items()]
+    return [{"name": n, "pool": v[0], "signal": v[2], "enabled": on.get(n, n in source_registry.DEFAULT_ON),
+             "missing_credentials": source_registry.missing_credentials(n), "free": n in source_registry.DEFAULT_ON} for n, v in source_registry.REGISTRY.items()]
 
 @router.put("/connectors/{name}")
 def toggle(name: str, body: schemas.ConnectorToggle, p=Depends(deps.ADMINS), c=Depends(deps.conn)):

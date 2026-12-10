@@ -20,3 +20,4 @@ PR #9 (Glassmorphic Bento UI) merged 2026-12-10, live on Vercel production, veri
 ## Update 2026-12-10 (campaign runner)
 Campaign runner built (`feat/signal-campaign-runner`, signal_platform/runtime only): live `QUEUED` campaigns were never consumed; an embedded worker thread (started from the API lifespan) now runs them. Needs owner merge + Render redeploy. Legacy sources are not toy-specific, so ICP-filtered yield may be low; email is not SMTP-verified.
 - 2026-12-10 worker fix: legacy source packages added to signal_platform/requirements.txt; run_connector contains registry import errors.
+- 2026-12-10 reaper + b2b_business_discovery built (feat/signal-reaper-b2b-discovery): stale RUNNING campaigns auto-FAIL after 15 min with credits released; new free connector `b2b_business_discovery` (default on, no key). Needs owner merge + Render redeploy; no migration.

@@ -63,3 +63,6 @@ APPROVED-BY-FAIZ: 2026-11-26 PR4 protected files ok
 
 ## 2026-12-10 Signal v2.3 worker fix: legacy deps on Render (isolated paths, no legacy change)
 - Live worker failed with ModuleNotFoundError: Render builds only signal_platform/requirements.txt, which lacked the legacy source packages. Added them (same pins) and made run_connector fail one connector, not the tick. Details: docs/signal/CHANGELOG.md.
+
+## 2026-12-10 Signal v2.3 stale-run reaper + b2b_business_discovery connector (isolated paths, no legacy change)
+- Runs stuck RUNNING with no live lease for 15+ minutes are now marked FAILED and their reserved credits returned; an unexpected runner crash does the same at once. New key-free connector b2b_business_discovery finds real businesses for any client ICP (OpenStreetMap + public web + the company's own contact page). Details: docs/signal/CHANGELOG.md.

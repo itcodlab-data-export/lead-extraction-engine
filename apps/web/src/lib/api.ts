@@ -30,7 +30,7 @@ export interface Lead {
   won_shield?: string | null;
 }
 export interface Page<T> { total: number; page: number; size: number; items: T[] }
-export interface Connector { name: string; pool: string; signal: string; enabled: boolean; missing_credentials: string[] }
+export interface Connector { name: string; pool: string; signal: string; enabled: boolean; missing_credentials: string[]; free?: boolean }
 export interface BlockItem { id: number; category: string; match_type: string; value: string; created_at: string }
 export interface Insights {
   series: { day: string; accepted: number; rejected: number }[]; reasons: { reason: string; n: number }[];
