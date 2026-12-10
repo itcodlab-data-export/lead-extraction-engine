@@ -57,3 +57,4 @@ GOOGLE_SA_JSON (Service Account JSON, Sheets scope), SHEET_ID, SEC_CONTACT, TELE
 - signal_platform/runtime/reaper.py + signal_platform/adapters/b2b_*.py (Signal v2.3): stale-run reaper and the key-free b2b_business_discovery connector (OpenStreetMap + public web + first-party contact pages, SSRF-pinned); see docs/signal/CHANGELOG.md.
 
 - 2026-12-11 signal_platform/adapters: b2b_serper.py (Serper client + candidates), b2b_queries.py (intent query builder), b2b_intent.py (buyer-vs-seller 4-pillar scoring).
+- 2026-12-11 signal_platform/adapters: b2b_filter.py (directory, competitor and role-mailbox filters used by b2b_intent.judge).

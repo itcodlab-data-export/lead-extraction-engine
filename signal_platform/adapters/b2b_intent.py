@@ -2,7 +2,7 @@
 buyer-segment fit (the BUYER's own words, never the seller's product word), concrete buying-trigger evidence, hard target-country proof
 and an actionable first-party contact; total score must reach THRESHOLD. Trigger patterns are generic buying signals, not site lists."""
 import re
-from signal_platform.adapters import b2b_geo as geo, b2b_web as web
+from signal_platform.adapters import b2b_filter as filt, b2b_geo as geo, b2b_web as web
 
 THRESHOLD = 65
 TRIGGERS = (
@@ -36,14 +36,17 @@ def trigger(text):
     return (20, 25, 30)[len(hits) - 1], t, snip, len(hits)
 
 def judge(icp, cc, cand, got):
-    """Returns {type, snippet, score, segment, phone} for an outreach-ready buyer, else None."""
+    """Returns {type, snippet, score, segment, phone, email} for an outreach-ready buyer, else None."""
     d = web.domain(got.get("website") or cand["root"])
     phone = got.get("phone") or web.e164(cand.get("phone") or "")
     text = " ".join((got.get("title", ""), got.get("text", ""), got.get("body", ""), cand.get("snippet", ""), cand.get("addr", ""), d))
-    if not (got.get("email") or phone): return None
+    name = got.get("name") or re.split(r"\s[|\-–:]\s", got.get("title", ""))[0]
+    email = got["email"] if filt.mailbox_ok(got.get("email", ""), d) else ""
+    if not (email or phone): return None
+    if filt.is_directory(text, d, name) or filt.is_seller(icp, d, name): return None
     if not geo.proof(cc, d, text, phone): return None
     seg_pts, seg = segment_fit(icp, text)
     tr_pts, typ, snip, _ = trigger(text)
     if not (seg_pts and tr_pts): return None
-    score = seg_pts + tr_pts + 20 + (20 if got.get("email") else 12)
-    return {"type": typ, "snippet": snip, "score": score, "segment": seg, "phone": phone} if score >= THRESHOLD else None
+    score = seg_pts + tr_pts + 20 + (20 if email else 12)
+    return {"type": typ, "snippet": snip, "score": score, "segment": seg, "phone": phone, "email": email} if score >= THRESHOLD else None

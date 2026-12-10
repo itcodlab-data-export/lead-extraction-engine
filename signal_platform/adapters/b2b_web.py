@@ -4,7 +4,7 @@ phone and description. Search engines are best-effort: any failure returns [] (o
 import html, logging, re
 from urllib.parse import unquote, urlsplit
 from bs4 import BeautifulSoup
-from signal_platform.adapters import b2b_http as http, b2b_jsonld as jsonld, b2b_mail as mail
+from signal_platform.adapters import b2b_http as http, b2b_jsonld as jsonld, b2b_mail as mail, b2b_filter as filt
 
 SKIP = ("facebook.", "instagram.", "linkedin.", "twitter.", "x.com", "youtube.", "wikipedia.", "justdial.", "indiamart.", "amazon.",
         "flipkart.", "pinterest.", "quora.", "reddit.", "google.", "bing.", "duckduckgo.", "yelp.", "tripadvisor.", "sulekha.")
@@ -54,5 +54,6 @@ def contacts(s, root, max_pages=4):
         emails += EMAIL.findall(btxt); phones += ["".join(m) for m in PHONE.findall(btxt)]
     good = sorted({e.lower() for e in emails if not any(j in e.lower() for j in JUNK)}, key=lambda e: (not e.endswith("@" + dom), e))
     good = [e for e in good if mail.valid(e)]
+    good.sort(key=lambda e: (bool(filt.ROLE_BAD.match(e)), not e.endswith("@" + dom)))
     ph = next((e164(x) for x in phones if e164(x)), "")
     return {"email": good[0] if good else "", "phone": ph, "website": root, "title": title[:120], "name": name, "text": text.strip()[:300], "body": body.strip()[:4000]}
