@@ -7,16 +7,21 @@ router = APIRouter(prefix="/v1/leads")
 SORTS = {"created_at": "ct.created_at", "name": "ct.full_name", "company": "co.name", "stage": "ct.crm_stage", "rating": "ct.rating_stars"}
 SELECT = """SELECT ct.id, ct.full_name, ct.role_title, ct.email_norm AS email, ct.phone_e164 AS phone, ct.profile_url, ct.crm_stage,
                    ct.reaction_tag, ct.rating_stars, ct.not_my_buyer, ct.origin_class, ct.country_code, ct.contacted_at, ct.engaged_at,
-                   ct.created_at, ct.industry_id, co.name AS company, co.root_domain AS domain
-            FROM contacts ct LEFT JOIN companies co ON co.id = ct.company_id WHERE NOT ct.is_erased"""
+                   ct.created_at, ct.industry_id, co.name AS company, co.root_domain AS domain, cl.name AS client
+            FROM contacts ct LEFT JOIN companies co ON co.id = ct.company_id
+            LEFT JOIN LATERAL (SELECT cam.client_id, cam.id AS campaign_id FROM campaign_deliveries cd
+                                JOIN campaigns cam ON cam.id = cd.campaign_id
+                                WHERE cd.contact_id = ct.id ORDER BY cd.delivered_at DESC LIMIT 1) cd ON true
+            LEFT JOIN clients cl ON cl.id = cd.client_id WHERE NOT ct.is_erased"""
 
 @router.get("")
-def list_(stage: str | None = None, q: str | None = Query(default=None, max_length=100), sort: str = "created_at",
-          order: str = "desc", page: int = Query(default=1, ge=1), size: int = Query(default=25, ge=1, le=200),
-          p=Depends(deps.ANY_ROLE), c=Depends(deps.conn)):
+def list_(stage: str | None = None, client: str | None = None, q: str | None = Query(default=None, max_length=100),
+          sort: str = "created_at", order: str = "desc", page: int = Query(default=1, ge=1),
+          size: int = Query(default=25, ge=1, le=200), p=Depends(deps.ANY_ROLE), c=Depends(deps.conn)):
     if sort not in SORTS or order not in ("asc", "desc"): raise HTTPException(422, "bad sort")
     where, args = "", []
     if stage: where += " AND ct.crm_stage = %s"; args.append(stage)
+    if client: where += " AND cd.client_id = %s"; args.append(client)
     if q:
         where += " AND (ct.full_name ILIKE %s OR co.name ILIKE %s OR co.root_domain ILIKE %s OR ct.role_title ILIKE %s)"
         args += [f"%{q}%"] * 4

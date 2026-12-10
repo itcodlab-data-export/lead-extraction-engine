@@ -15,6 +15,8 @@ import { SemiCircleGauge } from "@/components/ui/semi-circle-gauge";
 import { MicroTileHeatmap } from "@/components/ui/micro-tile-heatmap";
 import { CompactStatusRow } from "@/components/ui/compact-status-row";
 import { GlassEmptyState } from "@/components/ui/glass-empty-state";
+import { Badge } from "@/components/ui/badge";
+import { Users } from "lucide-react";
 
 function toWeekGrid(series: { day: string; accepted: number }[]) {
   const DOW = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -26,6 +28,7 @@ export default function OverviewPage() {
   const ov = useApi(api.overview);
   const camps = useApi(api.campaigns);
   const ins = useApi(api.insights);
+  const clients = useApi(api.clients);
   const o = ov.data;
   const stages = ins.data?.stages ?? [];
   const stageTotal = stages.reduce((s, x) => s + x.n, 0) || 1;
@@ -75,6 +78,18 @@ export default function OverviewPage() {
           <CardContent>{ins.data ? <MicroTileHeatmap rows={grid} cols={grid[0]?.values.map((_, i) => `W${i + 1}`) ?? []} /> : <Skeleton className="h-32" />}</CardContent>
         </Card>
       </div>
+      {clients.data?.length ? (
+        <Card className="mt-5">
+          <CardHeader><div><CardTitle>Clients</CardTitle><CardDescription>Jump to a customer&apos;s own leads</CardDescription></div></CardHeader>
+          <CardContent className="flex flex-wrap gap-2">
+            {clients.data.map((cl) => (
+              <Link key={cl.id} href={`/leads?client=${cl.id}`}>
+                <Badge tone="outline" className="gap-1.5 px-3 py-1.5 text-[13px] hover:bg-canvas"><Users size={12} strokeWidth={1.5} />{cl.name}</Badge>
+              </Link>
+            ))}
+          </CardContent>
+        </Card>
+      ) : null}
       <div className="mt-5 grid gap-5 lg:grid-cols-3">
         <Card className="lg:col-span-1">
           <CardHeader><div><CardTitle>Quick Actions</CardTitle><CardDescription>Keep signals moving</CardDescription></div></CardHeader>
