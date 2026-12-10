@@ -61,3 +61,5 @@ _2026-12-10: no new SIG ID — `runtime/runner.py`, `runtime/icp.py`, `runtime/e
 - 2026-12-10 (no new SIG ID): b2b_business_discovery quality upgrade: new adapters/b2b_mail.py (MX/disposable/Cloudflare decode), segment-driven queries, more search engines, expanded SKIP list.
 
 - 2026-12-11 (no new SIG ID): b2b_business_discovery: b2b_geo/b2b_search/b2b_jsonld modules, 180s budget, browser headers, redis startup log.
+
+- 2026-12-11 (no new SIG ID): b2b_business_discovery: b2b_serper / b2b_queries / b2b_intent modules, geo.proof, SERPER_API_KEY env (see docs/signal/CHANGELOG.md).

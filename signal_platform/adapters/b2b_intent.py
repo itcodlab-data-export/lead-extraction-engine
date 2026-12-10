@@ -1,0 +1,49 @@
+"""Buyer-vs-seller scoring for discovered companies (pure functions, no I/O). A lead is kept only when ALL four pillars hold:
+buyer-segment fit (the BUYER's own words, never the seller's product word), concrete buying-trigger evidence, hard target-country proof
+and an actionable first-party contact; total score must reach THRESHOLD. Trigger patterns are generic buying signals, not site lists."""
+import re
+from signal_platform.adapters import b2b_geo as geo, b2b_web as web
+
+THRESHOLD = 65
+TRIGGERS = (
+    ("new_launch", r"new launch|now launching|launched|upcoming project|ongoing project|new project|pre[- ]?launch|now open|grand opening|opening soon|inaugurat\w+|new (?:branch|centre|center|campus|outlet)"),
+    ("bulk_procurement", r"bulk (?:orders?|enquir\w+|supply|purchase)|corporate gifting|gift hampers?|wholesale|distributors?|b2b|vendor registration|procurement|\brfq\b|tenders?"),
+    ("expansion_hiring", r"franchise|expansion|expanding|multiple branches|(?:we(?:'|’)?re|we are) hiring|now hiring|current openings|join our team"))
+TYPES = tuple(t for t, _ in TRIGGERS)
+STOP = frozenset({"buyers", "buyer", "companies", "company", "business", "india", "private", "limited", "other", "services", "clients"})
+
+def _parts(icp):
+    segs = icp.get("target_buyer_segments") or icp.get("target_keywords") or []
+    return [p.strip() for s in segs for p in re.split(r"[/&,;]", str(s)) if len(p.strip()) > 3]
+
+def segment_fit(icp, text):
+    """(points 0-30, matched segment label). 2+ word segments need most of their words; one-word segments earn at most 15."""
+    t, best = text.lower(), (0, "")
+    for part in _parts(icp):
+        ws = [w for w in re.findall(r"[a-z]{4,}", part.lower()) if w not in STOP]
+        if not ws: continue
+        hit = sum(1 for w in ws if w[:5] in t) / len(ws)
+        pts = 0 if hit < 0.5 else 30 if (hit >= 0.99 and len(ws) > 1) else 20 if len(ws) > 1 else 15
+        if pts > best[0]: best = (pts, part)
+    return best
+
+def trigger(text):
+    """(points 0-30, first trigger type, evidence snippet around the match, number of trigger types hit)."""
+    hits = [(t, m) for t, p in TRIGGERS if (m := re.search(p, text, re.I))]
+    if not hits: return 0, "", "", 0
+    t, m = hits[0]
+    snip = " ".join(text[max(0, m.start() - 70): m.end() + 90].split())
+    return (20, 25, 30)[len(hits) - 1], t, snip, len(hits)
+
+def judge(icp, cc, cand, got):
+    """Returns {type, snippet, score, segment, phone} for an outreach-ready buyer, else None."""
+    d = web.domain(got.get("website") or cand["root"])
+    phone = got.get("phone") or web.e164(cand.get("phone") or "")
+    text = " ".join((got.get("title", ""), got.get("text", ""), got.get("body", ""), cand.get("snippet", ""), cand.get("addr", ""), d))
+    if not (got.get("email") or phone): return None
+    if not geo.proof(cc, d, text, phone): return None
+    seg_pts, seg = segment_fit(icp, text)
+    tr_pts, typ, snip, _ = trigger(text)
+    if not (seg_pts and tr_pts): return None
+    score = seg_pts + tr_pts + 20 + (20 if got.get("email") else 12)
+    return {"type": typ, "snippet": snip, "score": score, "segment": seg, "phone": phone} if score >= THRESHOLD else None
