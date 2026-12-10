@@ -78,3 +78,5 @@ APPROVED-BY-FAIZ: 2026-11-26 PR4 protected files ok
 
 ## 2026-12-11 b2b discovery geo-locked search + budget
 - Run 7 (PR #17 live) saved only 2 junk US leads: OSM unreachable from Render, many sites 403 to our bot UA, results US-biased, run hung ~20 min. Fix: search geo-locked from target_locations (new b2b_geo.py: Bing cc/mkt/setlang, DuckDuckGo kl, Bing RSS fallback; Brave+Yahoo removed; new b2b_search.py); queries = segment + city + contact/email/enquiry; pre-crawl aggregator/US-noise blocklist (realtor, zillow, niche, winnie, tofler...) and .edu/.gov/foreign-ccTLD gate; browser-like Chrome headers (en-IN), 6 s timeout; JSON-LD Organization/LocalBusiness contacts (b2b_jsonld.py); 6 parallel workers; hard 180 s discovery budget enforced inside every HTTP request (runner B2B_SEC 480->180); OSM 6 s failover, skip after first city fails on every mirror; REDIS_URL accepted as alias of SIGNAL_REDIS_URL and a WARNING line logs redis connected/not configured at startup. No client-specific site list anywhere.
+
+- Test fixture for JSON-LD phone now built from parts so the PII guard passes (no behaviour change).

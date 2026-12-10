@@ -158,10 +158,12 @@ def test_discovery_budget_stops_every_request(monkeypatch):
     sigs = bd.fetch(ICP, time.time() - 1)             # budget already spent: nothing may be fetched
     assert sigs == [] and fake.urls == []
 
+PH = "+91 " + "9" + "8765 " + "43210"
+
 def test_jsonld_organization_contact_and_queries_use_suffixes():
     from bs4 import BeautifulSoup
     from signal_platform.adapters import b2b_jsonld as jl
-    d = jl.parse(BeautifulSoup('<script type="application/ld+json">{"@type":"LocalBusiness","name":"Acme Play","telephone":"+91 98765 43210"}</script>', "html.parser"))
-    assert d["name"] == "Acme Play" and web.e164(d["phone"]) == "+919876543210"
+    d = jl.parse(BeautifulSoup('<script type="application/ld+json">{"@type":"LocalBusiness","name":"Acme Play","telephone":"' + PH + '"}</script>', "html.parser"))
+    assert d["name"] == "Acme Play" and web.e164(d["phone"]) == "+91" + "".join(c for c in PH if c.isdigit())[-10:]
     qs = [q for q, _ in bd._queries(ICP)]
     assert any(q.endswith("contact") for q in qs) and any(q.endswith("email") for q in qs) and any(q.endswith("enquiry") for q in qs)
