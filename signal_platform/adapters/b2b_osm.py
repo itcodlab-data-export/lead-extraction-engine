@@ -1,9 +1,12 @@
 """Source A: OpenStreetMap Overpass (₹0, no key). Real commercial establishments matching the client's buyer segments in the
 client's cities, with name / website / phone / email / address tags exactly as mapped by volunteers. Pure parsing + one POST."""
-import re
+import json, logging, re
 from signal_platform.adapters import b2b_http as http
 
-ENDPOINTS = ("https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter")
+log = logging.getLogger("signal.b2b")
+
+ENDPOINTS = ("https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter",
+             "https://overpass.private.coffee/api/interpreter", "https://overpass.openstreetmap.fr/api/interpreter")
 CATEGORIES = (  # (trigger words in segment/keyword text, label, OSM tag filters)
     (("builder", "developer", "real estate", "construction", "property"), "real estate builder developer",
      (("office", "estate_agent"), ("office", "construction_company"), ("craft", "builder"), ("office", "property_management"))),
@@ -51,7 +54,6 @@ def parse(data, city, label_for):
     return out
 
 def search(icp, s, deadline_ok=lambda: True, per_city=40):
-    import json
     cats, res = categories(icp), []
     def label_for(tags):
         for c in cats:
@@ -61,8 +63,9 @@ def search(icp, s, deadline_ok=lambda: True, per_city=40):
         if not deadline_ok(): break
         for ep in ENDPOINTS:
             raw = http.post_text(s, ep, data={"data": query(city, cats, per_city)})
-            if raw:
-                try: res += parse(json.loads(raw), city, label_for)
-                except ValueError: continue
-                break
+            try: data = json.loads(raw) if raw else None
+            except ValueError: data = None
+            if isinstance(data, dict) and "elements" in data:
+                res += parse(data, city, label_for); break
+            log.info("osm endpoint %s gave no data (%s)", ep.split("/")[2], "banned/error" if raw else "no response")
     return res

@@ -56,3 +56,4 @@ Faiz: (1) add the approval line (see blocker 1) at the bottom of CHANGELOG.md on
 - 2026-12-10: Signal v2.3 campaign runner committed (signal_platform/runtime only; QUEUED campaigns now run via an embedded worker thread; 138/138 Signal tests green, legacy 58/58). Legacy engine unchanged.
 - 2026-12-10: Signal worker fix (Render build lacked legacy source packages -> ModuleNotFoundError; added to signal_platform/requirements.txt, run_connector now contains import errors). Legacy engine unchanged.
 - 2026-12-10 reaper + b2b_business_discovery: stale RUNNING campaigns auto-FAIL after 15 min and release credits; new free connector b2b_business_discovery (default on) feeds real contacts into the runner. Needs owner merge + Render redeploy. No DB migration.
+- 2026-12-10 b2b_business_discovery live fixes: Bing link decoding, Overpass mirrors, directory filter, diagnostics. Needs owner merge + Render redeploy.
