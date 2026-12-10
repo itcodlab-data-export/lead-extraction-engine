@@ -72,3 +72,6 @@ APPROVED-BY-FAIZ: 2026-11-26 PR4 protected files ok
 
 ## 2026-12-10 b2b_business_discovery run-5 diagnostics
 - Run 5 (all keys set) again saved 0 leads and Render logs showed nothing. Connector now logs stage counts at WARNING (visible on Render) and adds Mojeek as a second search fallback. Details: docs/signal/CHANGELOG.md.
+
+## 2026-12-10 b2b_business_discovery query + contact-quality upgrade
+- Run 6 (diagnostics live) showed OSM unreachable from Render and web search returning dictionary/retail pages for literal keyword queries. Queries are now segment-driven ("<segment> company <city> India"); search tries Bing p1/p2, Brave, Yahoo, Mojeek, DuckDuckGo with generic result-link parsing; dictionary/news/retail/marketplace domains skipped; new adapters/b2b_mail.py (Cloudflare email decode, syntax, no-reply/disposable block, DNS MX check, no SMTP); contact pages +/contactus (4 pages); OSM gets two more mirrors and stops after two cities with every mirror failing.

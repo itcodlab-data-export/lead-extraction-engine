@@ -42,8 +42,8 @@ def osm_phone(raw): return web.e164(raw) if raw else ""
 def _queries(icp):
     cities = osm.cities(icp)[:4] or ["India"]
     parts = [p.strip() for seg in (icp.get("target_buyer_segments") or []) for p in re.split(r"[/&,;]", seg) if len(p.strip()) > 3]
-    terms = (parts + list(icp.get("target_keywords") or []))[:8]
-    return [(f"{t} {c} contact us", c) for c in cities for t in terms][:24]
+    terms = parts[:8] or list(icp.get("target_keywords") or [])[:4]
+    return [(f"{t} company {c} India", c) for t in terms for c in cities][:32]
 
 def _from_web(icp, s, ok, seen, workers=4):
     words, out, segs = _words(icp), [], icp.get("target_buyer_segments") or icp.get("target_keywords") or []

@@ -58,3 +58,7 @@ Faiz: (1) add the approval line (see blocker 1) at the bottom of CHANGELOG.md on
 - 2026-12-10 reaper + b2b_business_discovery: stale RUNNING campaigns auto-FAIL after 15 min and release credits; new free connector b2b_business_discovery (default on) feeds real contacts into the runner. Needs owner merge + Render redeploy. No DB migration.
 - 2026-12-10 b2b_business_discovery live fixes: Bing link decoding, Overpass mirrors, directory filter, diagnostics. Needs owner merge + Render redeploy.
 - 2026-12-10 b2b_business_discovery run-5 diagnostics: WARNING-level stage counts + Mojeek search fallback (fix/signal-b2b-diagnostics). Needs owner merge + Render redeploy.
+
+## 2026-12-10 b2b discovery upgrade (PR pending merge)
+- Run 6 (diagnostics live) showed OSM unreachable from Render and web search returning dictionary/retail pages for literal keyword queries. Queries are now segment-driven ("<segment> company <city> India"); search tries Bing p1/p2, Brave, Yahoo, Mojeek, DuckDuckGo with generic result-link parsing; dictionary/news/retail/marketplace domains skipped; new adapters/b2b_mail.py (Cloudflare email decode, syntax, no-reply/disposable block, DNS MX check, no SMTP); contact pages +/contactus (4 pages); OSM gets two more mirrors and stops after two cities with every mirror failing.
+- Next: Faiz merges, Manual Deploy, re-run campaign; then count real leads.

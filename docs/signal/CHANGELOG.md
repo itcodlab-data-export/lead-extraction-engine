@@ -75,3 +75,6 @@
 
 ## 2026-12-10 b2b_business_discovery run-5 diagnostics
 - Run 5 returned 0 leads with no log lines (INFO is dropped on Render). Stage counts (OSM businesses, sites found, with contact, kept, empty/blocked search) now log at WARNING; Mojeek added between Bing and DuckDuckGo. No ceilings, SSRF pinning or timeouts changed.
+
+## 2026-12-10 b2b_business_discovery query + contact-quality upgrade
+- Run 6 (diagnostics live) showed OSM unreachable from Render and web search returning dictionary/retail pages for literal keyword queries. Queries are now segment-driven ("<segment> company <city> India"); search tries Bing p1/p2, Brave, Yahoo, Mojeek, DuckDuckGo with generic result-link parsing; dictionary/news/retail/marketplace domains skipped; new adapters/b2b_mail.py (Cloudflare email decode, syntax, no-reply/disposable block, DNS MX check, no SMTP); contact pages +/contactus (4 pages); OSM gets two more mirrors and stops after two cities with every mirror failing.
