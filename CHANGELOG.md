@@ -60,3 +60,6 @@ APPROVED-BY-FAIZ: 2026-11-26 PR4 protected files ok
 
 ## 2026-12-10 Signal v2.3 campaign runner (isolated paths, no legacy change)
 - Added the embedded campaign worker (signal_platform/runtime/runner.py, icp.py, embed.py) so QUEUED campaigns run. Legacy engine unchanged; details: docs/signal/CHANGELOG.md.
+
+## 2026-12-10 Signal v2.3 worker fix: legacy deps on Render (isolated paths, no legacy change)
+- Live worker failed with ModuleNotFoundError: Render builds only signal_platform/requirements.txt, which lacked the legacy source packages. Added them (same pins) and made run_connector fail one connector, not the tick. Details: docs/signal/CHANGELOG.md.
