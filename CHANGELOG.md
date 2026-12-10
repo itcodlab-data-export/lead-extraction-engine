@@ -57,3 +57,6 @@ APPROVED-BY-FAIZ: 2026-11-26 PR4 protected files ok
 
 ## 2026-12-10 Signal v2.3 client/ICP allocator (isolated paths, no legacy change)
 - Added Client/Customer allocation + exact Lead Targeting Spec (ICP) per campaign (migration 007, additive/backward-compatible). Legacy engine unchanged; details: docs/signal/CHANGELOG.md.
+
+## 2026-12-10 Signal v2.3 campaign runner (isolated paths, no legacy change)
+- Added the embedded campaign worker (signal_platform/runtime/runner.py, icp.py, embed.py) so QUEUED campaigns run. Legacy engine unchanged; details: docs/signal/CHANGELOG.md.
