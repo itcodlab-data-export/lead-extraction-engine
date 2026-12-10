@@ -38,7 +38,7 @@ def _signal(name, c, got, r):
     seg = r["segment"]
     return {"source_platform": NAME, "source_url": got["website"], "company": name, "country": "INDIA", "people": [],
             "signal": f"{name} - {seg} in {c['city']} | intent: {r['type']} - {r['snippet']}", "evidence": c.get("link") or got["website"],
-            "domain_hint": web.domain(got["website"]), "contact": {"email": got["email"], "phone": r["phone"], "website": got["website"]},
+            "domain_hint": web.domain(got["website"]), "contact": {"email": r["email"], "phone": r["phone"], "website": got["website"]},
             "intent_signal_type": r["type"], "evidence_snippet": r["snippet"], "intent_score": r["score"], "segment": seg}
 
 def _judge(icp, cc, cands, s, ok, seen, cap, workers):

@@ -47,3 +47,4 @@ Modules: crm/meta_webhook.py, crm/capi.py, api/routes_crm.py, ai/catalog.py (+ca
 Erasure (`retention.erase_contact_pii`) and consent records are built now.
 
 - adapters/b2b_serper.py, b2b_queries.py, b2b_intent.py added (2026-12-11): Serper intent discovery + 4-pillar quality gate.
+- adapters/b2b_filter.py added (2026-12-11): directory, competitor and role-mailbox filters.
