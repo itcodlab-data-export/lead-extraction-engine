@@ -22,3 +22,4 @@ Campaign runner built (`feat/signal-campaign-runner`, signal_platform/runtime on
 - 2026-12-10 worker fix: legacy source packages added to signal_platform/requirements.txt; run_connector contains registry import errors.
 - 2026-12-10 reaper + b2b_business_discovery built (feat/signal-reaper-b2b-discovery): stale RUNNING campaigns auto-FAIL after 15 min with credits released; new free connector `b2b_business_discovery` (default on, no key). Needs owner merge + Render redeploy; no migration.
 - 2026-12-10 b2b_business_discovery live fixes (fix/signal-b2b-search-decode): first live run returned 0 (Overpass refused the IP; Bing links undecoded). Fixed + diagnostics. Needs owner merge + Render redeploy.
+- 2026-12-10 run-5 diagnostics (fix/signal-b2b-diagnostics): WARNING stage counts + Mojeek fallback in b2b adapters. Needs owner merge + Render redeploy.

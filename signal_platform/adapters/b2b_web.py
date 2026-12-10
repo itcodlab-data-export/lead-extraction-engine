@@ -34,17 +34,19 @@ def target(href):
     return href
 
 def search(s, q, limit=8):
-    """Bing HTML, DuckDuckGo HTML fallback (a bot-challenge page simply yields nothing). Returns public company homepages."""
+    """Bing HTML, then Mojeek and DuckDuckGo HTML fallbacks (a bot-challenge page simply yields nothing). Returns public company homepages."""
     urls = []
-    for base, pat in (("https://www.bing.com/search?q=", "li.b_algo h2 a"), ("https://html.duckduckgo.com/html/?q=", "a.result__a")):
+    for base, pat in (("https://www.bing.com/search?q=", "li.b_algo h2 a"), ("https://www.mojeek.com/search?q=", "a.title, h2 a.ob"),
+                      ("https://html.duckduckgo.com/html/?q=", "a.result__a")):
         page = http.get_text(s, base + quote_plus(q))
         for a in BeautifulSoup(page, "html.parser").select(pat):
             href = target(a.get("href") or "")
             if href.startswith("http") and not any(k in domain(href) for k in SKIP):
                 root = f"{urlsplit(href).scheme}://{urlsplit(href).netloc}"
                 if root not in urls: urls.append(root)
-        log.info("web search results: %d (page %d bytes)", len(urls), len(page))
         if urls: break
+        log.warning("b2b search empty: %s (page %d bytes, blocked-page hint: %s)", domain(base), len(page),
+                    bool(re.search(r"captcha|unusual traffic|consent|robot", page[:20000], re.I)))
     return urls[:limit]
 
 def e164(raw):

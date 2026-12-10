@@ -72,3 +72,6 @@
 
 ## 2026-12-10 b2b_business_discovery live fixes
 - Live run 3: 0 signals. Causes found from the owner's browser: overpass-api.de answers "queries permanently banned" (JSON without elements), two mirrors were down, and Bing results use /ck/a redirect links (u=a1+base64url) that were skipped as bing.com. Fixes: 4 Overpass endpoints with per-endpoint skip; b2b_web.target() decodes Bing/DuckDuckGo links; DuckDuckGo bot-challenge pages are left alone (no CAPTCHA bypass); more directory domains and listicle titles are skipped so a directory's own contact is never saved as the business's; queries use each segment part x city + contact us; contact pages are read 4 at a time; count-only log lines (signal.b2b) with HTTP status/exception type, no contact data.
+
+## 2026-12-10 b2b_business_discovery run-5 diagnostics
+- Run 5 returned 0 leads with no log lines (INFO is dropped on Render). Stage counts (OSM businesses, sites found, with contact, kept, empty/blocked search) now log at WARNING; Mojeek added between Bing and DuckDuckGo. No ceilings, SSRF pinning or timeouts changed.

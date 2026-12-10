@@ -67,5 +67,5 @@ def search(icp, s, deadline_ok=lambda: True, per_city=40):
             except ValueError: data = None
             if isinstance(data, dict) and "elements" in data:
                 res += parse(data, city, label_for); break
-            log.info("osm endpoint %s gave no data (%s)", ep.split("/")[2], "banned/error" if raw else "no response")
+            log.warning("osm endpoint %s gave no data (%s)", ep.split("/")[2], "banned/error" if raw else "no response")
     return res
