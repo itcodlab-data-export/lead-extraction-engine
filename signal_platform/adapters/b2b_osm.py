@@ -21,6 +21,7 @@ CATEGORIES = (  # (trigger words in segment/keyword text, label, OSM tag filters
     (("play zone", "playzone", "amusement", "kids", "indoor play"), "kids play zone",
      (("leisure", "indoor_play"), ("leisure", "amusement_arcade"), ("leisure", "playground"))),
 )
+OSM_TIMEOUT = 6                      # fast failover: a mirror that does not answer in 6 s is skipped
 SAFE_CITY = re.compile(r"^[A-Za-z][A-Za-z .\-]{1,38}$")
 COUNTRIES = {"india", "in", "ncr", "pan india"}
 
@@ -62,9 +63,9 @@ def search(icp, s, deadline_ok=lambda: True, per_city=40):
         return cats[0][1]
     dead = 0
     for city in cities(icp):
-        if not deadline_ok() or dead >= 2: break
+        if not deadline_ok() or dead >= 1: break
         for ep in ENDPOINTS:
-            raw = http.post_text(s, ep, data={"data": query(city, cats, per_city)})
+            raw = http.post_text(s, ep, data={"data": query(city, cats, per_city)}, timeout=OSM_TIMEOUT)
             try: data = json.loads(raw) if raw else None
             except ValueError: data = None
             if isinstance(data, dict) and "elements" in data:

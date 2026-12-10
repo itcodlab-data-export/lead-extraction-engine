@@ -7,15 +7,17 @@ import requests
 from signal_platform.security import pinned_http, ssrf
 
 log = logging.getLogger("signal.b2b")
-UA = "SignalB2BDiscovery/1.0 (polite public-data crawler; contact: itcodlab.com)"
-TIMEOUT = 8
+UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+TIMEOUT = 6
 MAX_BYTES = 500_000
 POLITE_SEC = 0.4
 RESOLVER = socket.getaddrinfo          # tests swap this; production resolves once and pins the IP
 
 def session(adapter=None):
     s = requests.Session()
-    s.headers.update({"User-Agent": UA, "Accept-Language": "en"})
+    s.headers.update({"User-Agent": UA, "Accept-Language": "en-IN,en;q=0.9", "Upgrade-Insecure-Requests": "1",
+                      "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,application/json;q=0.8,*/*;q=0.7"})
+    s.deadline = 0.0                      # discovery sets this: no request starts or waits past the run budget
     pinned_http.install(s, adapter)
     return s
 
@@ -35,9 +37,12 @@ def _read(r):
 def request(s, method, url, **kw):
     """Returns response text ('' on any failure, blocked address, or non-200)."""
     if not _safe(url): return ""
+    dl = getattr(s, "deadline", 0.0)
+    if dl and time.time() >= dl: return ""
     time.sleep(POLITE_SEC)
+    to = min(kw.pop("timeout", TIMEOUT), max(1.0, dl - time.time()) if dl else TIMEOUT)
     try:
-        r = s.request(method, url, timeout=TIMEOUT, allow_redirects=True, stream=True, **kw)
+        r = s.request(method, url, timeout=to, allow_redirects=True, stream=True, **kw)
         if r.status_code != 200: log.warning("http %s from %s", r.status_code, urlsplit(url).hostname)
         return _read(r) if r.status_code == 200 else ""
     except Exception as e:
