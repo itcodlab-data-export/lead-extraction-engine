@@ -59,3 +59,5 @@ _2026-12-10: no new SIG ID — `runtime/runner.py`, `runtime/icp.py`, `runtime/e
 - 2026-12-10 (no new SIG ID): b2b adapters diagnostics + Mojeek fallback (SIG-18 adapters). See docs/signal/CHANGELOG.md.
 
 - 2026-12-10 (no new SIG ID): b2b_business_discovery quality upgrade: new adapters/b2b_mail.py (MX/disposable/Cloudflare decode), segment-driven queries, more search engines, expanded SKIP list.
+
+- 2026-12-11 (no new SIG ID): b2b_business_discovery: b2b_geo/b2b_search/b2b_jsonld modules, 180s budget, browser headers, redis startup log.

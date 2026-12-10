@@ -16,7 +16,7 @@ class Settings:
     def from_env(cls):
         dsn = os.environ.get("SIGNAL_APP_DSN")
         if not dsn: raise RuntimeError("SIGNAL_APP_DSN not set")
-        return cls(app_dsn=dsn, redis_url=os.environ.get("SIGNAL_REDIS_URL"))
+        return cls(app_dsn=dsn, redis_url=os.environ.get("SIGNAL_REDIS_URL") or os.environ.get("REDIS_URL"))
 
 _bearer = HTTPBearer(auto_error=False)
 

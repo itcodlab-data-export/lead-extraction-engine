@@ -7,7 +7,7 @@ from requests.adapters import HTTPAdapter
 
 import sigkit as K
 
-from signal_platform.adapters import b2b_discovery as bd, b2b_http as http, b2b_osm as osm, b2b_web as web
+from signal_platform.adapters import b2b_discovery as bd, b2b_geo as geo, b2b_search as search, b2b_http as http, b2b_osm as osm, b2b_web as web
 from signal_platform.adapters import b2b_mail as mail, legacy_sources as ls
 from signal_platform.db import session
 from signal_platform.runtime import reaper, runner
@@ -53,7 +53,7 @@ def test_ssrf_blocks_private_ranges_and_bad_schemes(monkeypatch):
     for bad in ("http://127.0.0.1/", "http://10.1.2.3/", "http://172.16.0.9/x", "http://192.168.1.1/", "http://169.254.169.254/latest",
                 "http://[::1]/", "http://localhost/", "ftp://example.test/", "file:///etc/passwd", "http://user@example.test/"):
         assert http.get_text(s, bad) == "", bad
-    assert fake.urls == [] and http.UA.startswith("SignalB2BDiscovery") and http.TIMEOUT <= 8
+    assert fake.urls == [] and http.UA.startswith("Mozilla/5.0") and http.TIMEOUT <= 6
     monkeypatch.setattr(http, "RESOLVER", lambda h, p, *a: [(2, 1, 6, "", ("10.0.0.5", p))])
     assert http.get_text(s, "https://rebind.test/") == "" and fake.urls == []        # public name -> private IP (DNS rebinding)
 
@@ -65,7 +65,7 @@ def test_osm_and_web_parsing(monkeypatch):
     assert {"Sunshine Kids Preschool", "Orange City Builders", "Toy Planet Wholesale"} <= {b["company"] for b in found} and len(found) % 3 == 0
     got = web.contacts(s, "https://sunshine-kids.test")
     assert got["email"] == "admissions@sunshine-kids.test" and got["phone"] == "+919000000002" and "Preschool" in got["title"]
-    assert web.search(s, "toys Nagpur") == ["https://toy-mart.test"]
+    assert search.search(s, "toys Nagpur") == ["https://toy-mart.test"]
 
 def test_discovery_signals_have_real_contacts(monkeypatch):
     setup_http(monkeypatch)
@@ -131,3 +131,39 @@ def test_queries_are_segment_driven_and_skip_dictionary_sites():
                                      "target_locations": ["Pune"]})]
     assert qs and all("bulk toys" not in q and "Pune" in q for q in qs)
     assert all(any(k in web.domain(u) for k in web.SKIP) for u in ("https://www.merriam-webster.com", "https://www.dictionary.com"))
+
+
+def test_geo_locale_params_follow_target_locations(monkeypatch):
+    fake = setup_http(monkeypatch); s = _s(fake)
+    assert geo.country(ICP) == "IN" and geo.country({"target_locations": ["Dubai"]}) == "AE" and geo.country({"target_locations": ["London, UK"]}) == "GB"
+    assert geo.country({"target_locations": ["Texas"]}) == "US" and geo.country({}) is None
+    search.search(s, "toys Nagpur contact", "IN")
+    u = " ".join(fake.urls)
+    assert "cc=IN&mkt=en-IN&setlang=en" in u and "format=rss" in u
+    fake.urls.clear(); search.search(s, "toys Dubai contact", "AE")
+    assert "mkt=en-AE" in " ".join(fake.urls) and "mkt=en-IN" not in " ".join(fake.urls)
+    assert not any(k in u for k in ("brave", "yahoo"))
+
+def test_aggregators_and_non_india_sites_dropped_before_crawl():
+    for d in ("realtor.com", "zillow.com", "niche.com", "winnie.com", "yelp.com", "justdial.com", "indiamart.com", "tradeindia.com", "tofler.in",
+              "ambitionbox.com", "glassdoor.com", "shiksha.com", "reddit.com", "en.wikipedia.org"):
+        assert any(k in d for k in web.SKIP), d
+    assert geo.domain_ok("toymart.in", "IN") and geo.domain_ok("toymart.com", "IN") and geo.domain_ok("playco.co", "IN")
+    assert not geo.domain_ok("school.edu", "IN") and not geo.domain_ok("daycare.co.uk", "IN") and not geo.domain_ok("x.gov.in", "IN")
+    assert geo.domain_ok("school.edu", "US") and geo.domain_ok("anything.xyz", None)
+
+def test_discovery_budget_stops_every_request(monkeypatch):
+    import time
+    fake = setup_http(monkeypatch)
+    sigs = bd.fetch(ICP, time.time() - 1)             # budget already spent: nothing may be fetched
+    assert sigs == [] and fake.urls == []
+
+PH = "+91 " + "9" + "8765 " + "43210"
+
+def test_jsonld_organization_contact_and_queries_use_suffixes():
+    from bs4 import BeautifulSoup
+    from signal_platform.adapters import b2b_jsonld as jl
+    d = jl.parse(BeautifulSoup('<script type="application/ld+json">{"@type":"LocalBusiness","name":"Acme Play","telephone":"' + PH + '"}</script>', "html.parser"))
+    assert d["name"] == "Acme Play" and web.e164(d["phone"]) == "+91" + "".join(c for c in PH if c.isdigit())[-10:]
+    qs = [q for q, _ in bd._queries(ICP)]
+    assert any(q.endswith("contact") for q in qs) and any(q.endswith("email") for q in qs) and any(q.endswith("enquiry") for q in qs)

@@ -10,10 +10,10 @@ from signal_platform.adapters import legacy_sources as ls, b2b_discovery
 
 MAX_SEC = int(os.environ.get("SIGNAL_RUN_MAX_SEC", "900"))
 CONNECTOR_SEC = int(os.environ.get("SIGNAL_CONNECTOR_SEC", "120"))
-B2B_SEC = int(os.environ.get("SIGNAL_B2B_SEC", "480"))      # discovery reads many public sites, so it gets a longer budget
+B2B_SEC = int(os.environ.get("SIGNAL_B2B_SEC", "180"))      # hard discovery budget: every HTTP request stops at it
 
 def _fetch(name, i):
-    if name == b2b_discovery.NAME: return ls.run_connector(name, max(CONNECTOR_SEC, B2B_SEC), icp=i)
+    if name == b2b_discovery.NAME: return ls.run_connector(name, B2B_SEC, icp=i)
     return ls.run_connector(name, CONNECTOR_SEC)
 
 def _run_row(conn, tid, cid, name, status, err=None, rid=None):
