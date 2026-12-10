@@ -4,12 +4,17 @@ per connector: run legacy source (SSRF-pinned) -> ICP filter -> enrich (public s
 an item with no real contact is rejected at 0 credits."""
 import os, time
 from signal_platform.db import session, state_machine as sm, credits, journal, settle
-from signal_platform.runtime import leases, icp
+from signal_platform.runtime import leases, icp, reaper
 from signal_platform.security import source_registry as reg
-from signal_platform.adapters import legacy_sources as ls
+from signal_platform.adapters import legacy_sources as ls, b2b_discovery
 
 MAX_SEC = int(os.environ.get("SIGNAL_RUN_MAX_SEC", "900"))
 CONNECTOR_SEC = int(os.environ.get("SIGNAL_CONNECTOR_SEC", "120"))
+B2B_SEC = int(os.environ.get("SIGNAL_B2B_SEC", "480"))      # discovery reads many public sites, so it gets a longer budget
+
+def _fetch(name, i):
+    if name == b2b_discovery.NAME: return ls.run_connector(name, max(CONNECTOR_SEC, B2B_SEC), icp=i)
+    return ls.run_connector(name, CONNECTOR_SEC)
 
 def _run_row(conn, tid, cid, name, status, err=None, rid=None):
     with session.tenant_tx(conn, tid, "SYSTEM") as c:
@@ -85,7 +90,7 @@ def run_campaign(conn, tid, cid, token, worker_id="w1"):
             except reg.SourceNotAllowed:
                 _run_row(conn, tid, cid, name, "BLOCKED_SOURCE", "NOT_ALLOWED", _run_row(conn, tid, cid, name, None)); continue
             rid = _run_row(conn, tid, cid, name, None)
-            signals, err = ls.run_connector(name, CONNECTOR_SEC)
+            signals, err = _fetch(name, i)
             _run_row(conn, tid, cid, name, "FAILED" if err else "DONE", err, rid); any_ok = any_ok or not err
             for res in _items(conn, ctx, name, signals, match, need):
                 ctx["accepted"] += res.get("status") == "ACCEPTED"
@@ -94,5 +99,11 @@ def run_campaign(conn, tid, cid, token, worker_id="w1"):
         return _finish(conn, tid, cid, token, ctx["hold"], ctx["accepted"], ctx["target"], any_ok)
     except sm.StaleFencing:
         return None                      # campaign moved on (cancelled / requeued): the new owner continues
+    except Exception:
+        try:                             # unexpected crash: never leave RUNNING with credits held
+            with session.tenant_tx(conn, tid, "SYSTEM") as c: reaper.fail_campaign(c, tid, cid, "Run crashed unexpectedly")
+        except Exception:
+            pass
+        raise
     finally:
         leases.release(conn, tid, cid, worker_id)

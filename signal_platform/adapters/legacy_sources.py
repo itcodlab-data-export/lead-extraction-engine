@@ -2,6 +2,7 @@
 Every legacy HTTP request goes through the SSRF-pinned transport mounted on the legacy session object at runtime.
 Output: Signal "items" -> candidates that feed settle.settle_accepted_item_atomic (7-gate routing, credits, locks)."""
 import datetime as dt, hashlib, os, sys, time
+from signal_platform.adapters import b2b_discovery
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 if ROOT not in sys.path: sys.path.insert(0, ROOT)
@@ -24,8 +25,13 @@ def _registry():
         reg[name] = (lambda f: (lambda deadline: f(deadline=deadline)))(fn)
     return reg
 
-def run_connector(name, budget_sec=120):
-    """Run one legacy source in isolation. Returns (signals, error_code or None). Never raises."""
+def run_connector(name, budget_sec=120, icp=None):
+    """Run one legacy source (or the ICP-driven b2b_business_discovery) in isolation. Returns (signals, error_code or None). Never raises."""
+    if name == b2b_discovery.NAME:
+        try:
+            return b2b_discovery.fetch(icp or {}, time.time() + budget_sec), None
+        except Exception as e:
+            return [], type(e).__name__
     if not _installed: install_ssrf_guard()
     try:
         fn = _registry()[name]
@@ -48,10 +54,22 @@ def to_item(sig, now=None):
             "signal_fingerprint": _h(sig.get("signal"), sig.get("source_url"), sig.get("evidence")),
             "signal_occurred_at": now, "company_name": sig.get("company"), "domain_hint": sig.get("domain_hint") or "",
             "country_code": COUNTRY.get(str(sig.get("country", "")).upper()), "signal": sig.get("signal"),
-            "people": list(sig.get("people") or [])}
+            "people": list(sig.get("people") or []), "contact": sig.get("contact")}
+
+def _contact_candidates(item):
+    """b2b_business_discovery items already carry a real public contact: build the candidate without legacy auditing."""
+    from signal_platform.adapters import b2b_web
+    c = item["contact"]
+    if not (c.get("email") or c.get("phone")): return []
+    dom = b2b_web.domain(c.get("website") or "") or (c["email"].split("@")[1] if c.get("email") else None)
+    return [{"company_domain": dom, "company_name": item["company_name"], "full_name": None, "role_title": "Business contact",
+             "email": c.get("email") or None, "phone": c.get("phone") or None, "profile_url": None, "origin_class": "PUBLIC_SIGNAL",
+             "country_code": item["country_code"], "signal_fingerprint": item["signal_fingerprint"],
+             "signal_occurred_at": item["signal_occurred_at"], "industry_hint": item["signal"]}]
 
 def enrich(item):
     """Legacy audit + stakeholders + email pattern -> list of PUBLIC_SIGNAL candidates (no SMTP probing)."""
+    if item.get("contact") is not None: return _contact_candidates(item)
     if not _installed: install_ssrf_guard()
     from core import auditor, stakeholders, contacts, verifier
     a = auditor.audit(item["company_name"], item["domain_hint"])

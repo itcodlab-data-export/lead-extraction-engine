@@ -1,0 +1,68 @@
+"""Source A: OpenStreetMap Overpass (₹0, no key). Real commercial establishments matching the client's buyer segments in the
+client's cities, with name / website / phone / email / address tags exactly as mapped by volunteers. Pure parsing + one POST."""
+import re
+from signal_platform.adapters import b2b_http as http
+
+ENDPOINTS = ("https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter")
+CATEGORIES = (  # (trigger words in segment/keyword text, label, OSM tag filters)
+    (("builder", "developer", "real estate", "construction", "property"), "real estate builder developer",
+     (("office", "estate_agent"), ("office", "construction_company"), ("craft", "builder"), ("office", "property_management"))),
+    (("preschool", "daycare", "kindergarten", "nursery", "creche", "play school"), "preschool daycare kindergarten",
+     (("amenity", "kindergarten"), ("amenity", "childcare"))),
+    (("toy", "wholesale", "wholesaler", "gift", "gifting"), "toy gift wholesaler shop",
+     (("shop", "toys"), ("shop", "gift"), ("shop", "wholesale"))),
+    (("mall", "shopping"), "shopping mall", (("shop", "mall"),)),
+    (("hotel", "resort", "hospitality"), "hotel resort", (("tourism", "hotel"), ("tourism", "resort"))),
+    (("corporate", "hr ", "office", "company", "companies"), "corporate office", (("office", "company"),)),
+    (("play zone", "playzone", "amusement", "kids", "indoor play"), "kids play zone",
+     (("leisure", "indoor_play"), ("leisure", "amusement_arcade"), ("leisure", "playground"))),
+)
+SAFE_CITY = re.compile(r"^[A-Za-z][A-Za-z .\-]{1,38}$")
+COUNTRIES = {"india", "in", "ncr", "pan india"}
+
+def categories(icp):
+    text = " " + " ".join((icp.get("target_buyer_segments") or []) + (icp.get("target_keywords") or [])).lower().replace("/", " ") + " "
+    hit = [c for c in CATEGORIES if any(w in text for w in c[0])]
+    return hit or [CATEGORIES[5]]
+
+def cities(icp):
+    out = []
+    for loc in icp.get("target_locations") or []:
+        for part in re.split(r"[,;()/]", str(loc)):
+            p = re.sub(r"\bNCR\b", "", part, flags=re.I).strip()
+            if SAFE_CITY.match(p) and p.lower() not in COUNTRIES and p not in out: out.append(p)
+    return out[:10]
+
+def query(city, cats, limit=40):
+    flt = "".join(f'nwr(area.a)["{k}"="{v}"]["name"];' for c in cats for k, v in c[2])
+    return f'[out:json][timeout:25];area["name"="{city}"]["boundary"="administrative"]->.a;({flt});out tags center {limit};'
+
+def parse(data, city, label_for):
+    out = []
+    for el in (data or {}).get("elements", []):
+        t = el.get("tags") or {}
+        name = (t.get("name") or "").strip()
+        if not name: continue
+        site = t.get("website") or t.get("contact:website") or t.get("url") or ""
+        out.append({"company": name, "website": site, "email": (t.get("email") or t.get("contact:email") or "").split(";")[0].strip(),
+                    "phone": (t.get("phone") or t.get("contact:phone") or "").split(";")[0].strip(), "city": t.get("addr:city") or city,
+                    "address": " ".join(filter(None, (t.get("addr:housenumber"), t.get("addr:street")))),
+                    "category": label_for(t), "osm": f"{el.get('type', 'node')}/{el.get('id')}"})
+    return out
+
+def search(icp, s, deadline_ok=lambda: True, per_city=40):
+    import json
+    cats, res = categories(icp), []
+    def label_for(tags):
+        for c in cats:
+            if any(tags.get(k) == v for k, v in c[2]): return c[1]
+        return cats[0][1]
+    for city in cities(icp):
+        if not deadline_ok(): break
+        for ep in ENDPOINTS:
+            raw = http.post_text(s, ep, data={"data": query(city, cats, per_city)})
+            if raw:
+                try: res += parse(json.loads(raw), city, label_for)
+                except ValueError: continue
+                break
+    return res

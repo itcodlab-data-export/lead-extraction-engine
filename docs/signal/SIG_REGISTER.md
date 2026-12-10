@@ -54,3 +54,4 @@ _2026-12-10: no new SIG ID — additive feature on top of existing SIG-05/SIG-11
 
 _2026-12-10: no new SIG ID — `runtime/runner.py`, `runtime/icp.py`, `runtime/embed.py` implement the consumer side of SIG-06 (fair queue + scheduler), SIG-10 (lease + watchdog sweep), SIG-12 (outbox publish loop) and SIG-22 (state machine drive) that existed only as library code. Tests: `tests/signal/test_sig_m6_runner.py`. See docs/signal/CHANGELOG.md._
 - 2026-12-10 (no new SIG ID): worker fix - legacy source packages added to signal_platform/requirements.txt; run_connector contains registry import errors. See docs/signal/CHANGELOG.md.
+- 2026-12-10 (no new SIG ID): `runtime/reaper.py` extends SIG-10 (lease recovery) to lease-less RUNNING runs; `adapters/b2b_*.py` + `security/source_registry.py` (default-on, key-free `b2b_business_discovery`) extend SIG-17/SIG-18, reusing the SIG-16 SSRF-pinned transport. See docs/signal/CHANGELOG.md.

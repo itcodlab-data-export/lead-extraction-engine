@@ -36,7 +36,7 @@ def create(body: schemas.CampaignCreate, p=Depends(deps.ADMINS), c=Depends(deps.
         client_id = _resolve_client(t, p.tenant_id, body)
         icp = {"target_buyer_segments": body.target_buyer_segments, "target_keywords": body.target_keywords,
                "target_locations": body.target_locations, "target_lead_count": body.target_lead_count,
-               "required_contact_fields": body.required_contact_fields}
+               "required_contact_fields": body.required_contact_fields, "client_offering": body.client_offering}
         cid = t.execute("""INSERT INTO campaigns (tenant_id, name, industry_id, campaign_mode, country_code, state_slug, city_slug,
                            max_signal_age_days, exclusivity_days, allow_resignal, recipe, client_id, icp)
                            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s::jsonb) RETURNING id""",
