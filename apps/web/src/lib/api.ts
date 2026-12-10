@@ -28,6 +28,13 @@ export interface Lead {
   country_code: string | null; company: string | null; domain: string | null; client: string | null; created_at: string; engaged_at: string | null;
   lock?: { locked_until: string | null; idle_release_at: string | null; won_shield_until: string | null; engaged_at: string | null } | null;
   won_shield?: string | null;
+  signal_reason_type: string | null; pain_or_achievement: string | null; matched_terms: string[]; evidence_snippet: string | null;
+  source_url: string | null; outreach_hook: string | null;
+}
+export interface RunProgress {
+  run_id?: string | null; live: boolean; state?: string; status?: string; progress_pct?: number; current_stage?: string; current_step_detail?: string;
+  elapsed_seconds?: number; events?: { at: string; text: string }[];
+  funnel?: { candidates_found: number; filtered_out: number; sites_crawled: number; contacts_found: number; leads_accepted: number; leads_rejected: number };
 }
 export interface Page<T> { total: number; page: number; size: number; items: T[] }
 export interface Connector { name: string; pool: string; signal: string; enabled: boolean; missing_credentials: string[]; free?: boolean }
@@ -96,6 +103,7 @@ export const api = {
     Object.entries(q).forEach(([k, v]) => { if (v !== undefined && v !== "") p.set(k, String(v)); });
     return req<Page<Lead>>(`/v1/leads?${p}`);
   },
+  runProgress: (id: string) => req<RunProgress>(`/v1/runs/${id}/progress`),
   lead: (id: string) => req<Lead>(`/v1/leads/${id}`),
   patchLead: (id: string, v: Partial<{ crm_stage: Stage; reaction_tag: string; rating_stars: number; won_shield_days: number }>) =>
     req<Lead>(`/v1/leads/${id}`, { method: "PATCH", body: body(v) }),

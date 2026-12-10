@@ -2,19 +2,47 @@
 per connector: run legacy source (SSRF-pinned) -> ICP filter -> enrich (public signals only, NO SMTP probing) -> atomic settle
 (7 gates, locks, 1 credit per accepted lead) -> FINALIZING -> terminal state + unused credits released. Zero fake data:
 an item with no real contact is rejected at 0 credits."""
-import os, time
+import os, queue, threading, time
 from signal_platform.db import session, state_machine as sm, credits, journal, settle
-from signal_platform.runtime import leases, icp, reaper
+from signal_platform.runtime import leases, icp, reaper, progress
 from signal_platform.security import source_registry as reg
 from signal_platform.adapters import legacy_sources as ls, b2b_discovery
 
-MAX_SEC = int(os.environ.get("SIGNAL_RUN_MAX_SEC", "900"))
+MAX_SEC = int(os.environ.get("SIGNAL_RUN_MAX_SEC", "1500"))
 CONNECTOR_SEC = int(os.environ.get("SIGNAL_CONNECTOR_SEC", "120"))
+MAX_ROUNDS = int(os.environ.get("SIGNAL_MAX_ROUNDS", "8"))
 B2B_SEC = int(os.environ.get("SIGNAL_B2B_SEC", "180"))      # hard discovery budget: every HTTP request stops at it
 
 def _fetch(name, i):
     if name == b2b_discovery.NAME: return ls.run_connector(name, B2B_SEC, icp=i)
     return ls.run_connector(name, CONNECTOR_SEC)
+
+def _stream(name, i, trk, res, rnd=0, skip=()):
+    """Yield signals as the connector finds them. b2b discovery runs in a thread and hands each accepted lead over at once, so
+    leads are saved batch-by-batch (incremental) and survive a mid-run crash/budget stop. res['err'] gets the connector error."""
+    if name != b2b_discovery.NAME:
+        sigs, res["err"] = _fetch(name, i); yield from sigs; return
+    feed, box = b2b_discovery.Feed(), {}
+    def work():
+        try: box["r"] = ls.run_connector(name, B2B_SEC, icp=i, sink=feed, rnd=rnd, skip=skip)
+        except BaseException as e: box["e"] = e
+        finally: feed.done = True
+    th = threading.Thread(target=work, daemon=True, name="b2b-fetch"); th.start()
+    try:
+        while True:
+            st, c0 = feed.stats, trk.carry
+            trk.update(st["stage"], f"{st['crawled']} of {st['candidates']} sites read", candidates_found=c0["candidates"] + st["candidates"],
+                       sites_crawled=c0["crawled"] + st["crawled"], contacts_found=c0["contacts"] + st["contacts"], filtered_out=c0["filtered_out"] + st["filtered_out"])
+            try: yield feed.q.get(timeout=1.0)
+            except queue.Empty:
+                if feed.done and feed.q.empty(): break
+    finally:
+        for k in trk.carry: trk.carry[k] += feed.stats[k]    # next round adds on top of this round's funnel
+        feed.cancel = True                           # target reached / paused / crashed: stop crawling immediately
+    th.join(timeout=5)
+    if "e" in box: raise box["e"]
+    sigs, res["err"] = box.get("r", ([], "NO_RESULT"))
+    if not feed.stats["accepted"]: yield from sigs   # connector that ignored the sink (older/mocked): save what it returned
 
 def _run_row(conn, tid, cid, name, status, err=None, rid=None):
     with session.tenant_tx(conn, tid, "SYSTEM") as c:
@@ -65,7 +93,7 @@ def _finish(conn, tid, cid, tok, hold, accepted, target, any_ok):
         journal.emit_event(c, tid, "campaign.finished", {"state": end, "accepted": accepted, "credits_returned": back}, cid)
     return end
 
-def run_campaign(conn, tid, cid, token, worker_id="w1"):
+def run_campaign(conn, tid, cid, token, worker_id="w1", redis=None):
     """Run one QUEUED campaign to a terminal (or PAUSED) state. Returns the final state, or None if it was not ours."""
     if not leases.acquire(conn, tid, cid, worker_id, "FAST", token): return None
     try:
@@ -82,7 +110,8 @@ def run_campaign(conn, tid, cid, token, worker_id="w1"):
         need, match = set(i.get("required_contact_fields") or []), icp.build(i)
         ctx = {"tid": tid, "cid": cid, "tok": token, "hold": hold["id"], "accepted": 0, "deadline": time.time() + MAX_SEC,
                "target": min(int(i.get("target_lead_count") or hold["reserved_amount"]), hold["reserved_amount"])}
-        any_ok = False
+        any_ok, trk = False, progress.Tracker(redis, tid, cid, ctx["target"])
+        trk.update("Discovering Queries", "Building intent queries", force=True)
         for name in (row["recipe"] or {}).get("connectors", []):
             if ctx["accepted"] >= ctx["target"] or time.time() > ctx["deadline"]: break
             try:
@@ -90,13 +119,23 @@ def run_campaign(conn, tid, cid, token, worker_id="w1"):
             except reg.SourceNotAllowed:
                 _run_row(conn, tid, cid, name, "BLOCKED_SOURCE", "NOT_ALLOWED", _run_row(conn, tid, cid, name, None)); continue
             rid = _run_row(conn, tid, cid, name, None)
-            signals, err = _fetch(name, i)
+            res_, rej, rnd, dry, skip = {"err": None}, 0, 0, 0, set()
+            while True:                              # keep discovering (fresh queries each round) until the target is met: no stoppage
+                before = ctx["accepted"]
+                if rnd: trk.update("Discovering Queries", f"Round {rnd + 1}: {ctx['target'] - ctx['accepted']} leads still needed", force=True)
+                for res in _items(conn, ctx, name, _stream(name, i, trk, res_, rnd, skip), match, need):
+                    ctx["accepted"] += res.get("status") == "ACCEPTED"; rej += res.get("status") == "REJECTED"
+                    trk.update("Scoring Intent & Saving", f"{ctx['accepted']} of {ctx['target']} leads saved", leads_accepted=ctx["accepted"], leads_rejected=rej)
+                    if not leases.heartbeat(conn, tid, cid, worker_id, token): return None
+                    if _pause_requested(conn, tid, cid, token): return "PAUSED"
+                dry = 0 if ctx["accepted"] > before else dry + 1
+                rnd += 1
+                if name != b2b_discovery.NAME or ctx["accepted"] >= ctx["target"] or time.time() > ctx["deadline"] or dry >= 3 or rnd >= MAX_ROUNDS: break
+            err = res_["err"]
             _run_row(conn, tid, cid, name, "FAILED" if err else "DONE", err, rid); any_ok = any_ok or not err
-            for res in _items(conn, ctx, name, signals, match, need):
-                ctx["accepted"] += res.get("status") == "ACCEPTED"
-                if not leases.heartbeat(conn, tid, cid, worker_id, token): return None
-                if _pause_requested(conn, tid, cid, token): return "PAUSED"
-        return _finish(conn, tid, cid, token, ctx["hold"], ctx["accepted"], ctx["target"], any_ok)
+        end = _finish(conn, tid, cid, token, ctx["hold"], ctx["accepted"], ctx["target"], any_ok)
+        trk.finish(end != "FAILED")
+        return end
     except sm.StaleFencing:
         return None                      # campaign moved on (cancelled / requeued): the new owner continues
     except Exception:

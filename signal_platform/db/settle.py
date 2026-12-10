@@ -36,10 +36,11 @@ def _contact(c, tid, camp, cand, ids, company_id):
                     (tid, v.get("EMAIL"), v.get("PHONE"), v.get("PROFILE"))).fetchone()
     if row: return row["id"]
     return c.execute("""INSERT INTO contacts (tenant_id, company_id, full_name, role_title, email_norm, phone_e164, profile_url, origin_class,
-                        industry_id, country_code, state_slug, city_slug) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id""",
+                        industry_id, country_code, state_slug, city_slug, outreach) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb) RETURNING id""",
                      (tid, company_id, cand.get("full_name"), cand.get("role_title"), v.get("EMAIL"), v.get("PHONE"),
                       cand.get("profile_url") and v.get("PROFILE"), cand["origin_class"], camp["industry_id"],
-                      cand.get("country_code"), cand.get("state_slug"), cand.get("city_slug"))).fetchone()["id"]
+                      cand.get("country_code"), cand.get("state_slug"), cand.get("city_slug"),
+                      _json(cand["outreach"]) if cand.get("outreach") else None)).fetchone()["id"]
 
 def _resignal(c, tid, camp, contact_id, occurred, fingerprint):
     if c.execute("SELECT 1 FROM campaign_deliveries WHERE tenant_id = %s AND contact_id = %s AND signal_fingerprint = %s",

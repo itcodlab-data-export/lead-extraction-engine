@@ -18,10 +18,19 @@ def _seller_tokens(icp):
     raw = " ".join(map(str, icp.get("target_keywords") or [])).lower()
     return {w for w in re.findall(r"[a-z]{4,}", raw) if w not in GENERIC and w[:5] not in segs}
 
-def is_seller(icp, domain, name):
-    """True when the company's own name/domain carries the client's keyword words (a competitor/maker, not a buyer)."""
-    ident = re.sub(r"[^a-z]", "", (domain.split(".")[0] + name).lower())
-    return any(w[:5] in ident for w in _seller_tokens(icp))
+BUYER_ID = re.compile(r"school|preschool|daycare|day care|creche|kindergarten|kids? ?zone|\bmall\b|wholesal|distribut|retail|\bmart\b|store|"
+                      r"builders?|developers?|realt|infra|constructions?|properties|homes|\bhr\b|gifting", re.I)
+MAKER = r"manufactur\w*|\bOEM\b|\bfabricat\w*|\bexporters? of\b"
+
+def is_seller(icp, domain, name, text=""):
+    """True only for a maker/OEM of the client's own offering, proven by the page text ('manufacturer ... play equipment').
+    A name/domain with 'play' or 'toys' alone is never enough, and buyer-looking identities (preschool, wholesaler, retailer,
+    builder, mall) are never sellers."""
+    if BUYER_ID.search(name) or BUYER_ID.search(domain.split(".")[0]): return False
+    toks = sorted(_seller_tokens(icp), key=len, reverse=True)
+    if not toks or not text: return False
+    t = "|".join(re.escape(w[:5]) + r"\w*" for w in toks)
+    return bool(re.search(rf"(?:{MAKER})[^.|]{{0,70}}(?:{t})|(?:{t})[^.|]{{0,50}}(?:{MAKER})", text, re.I))
 
 def mailbox_ok(email, domain):
     """Outreach-grade mailbox: not a role mailbox (compliance@, careers@ ...) and on the company's own domain."""

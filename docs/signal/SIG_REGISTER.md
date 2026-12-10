@@ -64,3 +64,4 @@ _2026-12-10: no new SIG ID — `runtime/runner.py`, `runtime/icp.py`, `runtime/e
 
 - 2026-12-11 (no new SIG ID): b2b_business_discovery: b2b_serper / b2b_queries / b2b_intent modules, geo.proof, SERPER_API_KEY env (see docs/signal/CHANGELOG.md).
 - 2026-12-11 (no new SIG ID): b2b_filter module (directory/competitor/role-mailbox filters), see docs/signal/CHANGELOG.md.
+- 2026-12-11 (no new SIG ID): migration 008 (contacts.outreach), b2b_outreach, runtime/progress and routes_runs modules; see docs/signal/CHANGELOG.md.

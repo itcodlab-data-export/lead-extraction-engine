@@ -48,3 +48,4 @@ Erasure (`retention.erase_contact_pii`) and consent records are built now.
 
 - adapters/b2b_serper.py, b2b_queries.py, b2b_intent.py added (2026-12-11): Serper intent discovery + 4-pillar quality gate.
 - adapters/b2b_filter.py added (2026-12-11): directory, competitor and role-mailbox filters.
+- adapters/b2b_outreach.py, runtime/progress.py, api/routes_runs.py added (2026-12-11): outreach intelligence + Redis live run progress.

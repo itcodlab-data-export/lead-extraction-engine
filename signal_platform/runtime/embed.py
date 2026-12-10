@@ -18,7 +18,7 @@ def tick(conn, redis, queue, worker_id, sweep=False):
     job, state = queue.pop(), None
     if job:
         tid, j = job
-        state = runner.run_campaign(conn, tid, j["campaign_id"], j["fencing_token"], worker_id)
+        state = runner.run_campaign(conn, tid, j["campaign_id"], j["fencing_token"], worker_id, redis)
     if redis is not None: outbox.Publisher(conn, redis).publish_once()
     return state
 

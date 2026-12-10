@@ -58,3 +58,5 @@ GOOGLE_SA_JSON (Service Account JSON, Sheets scope), SHEET_ID, SEC_CONTACT, TELE
 
 - 2026-12-11 signal_platform/adapters: b2b_serper.py (Serper client + candidates), b2b_queries.py (intent query builder), b2b_intent.py (buyer-vs-seller 4-pillar scoring).
 - 2026-12-11 signal_platform/adapters: b2b_filter.py (directory, competitor and role-mailbox filters used by b2b_intent.judge).
+
+- 2026-12-11 signal_platform/adapters/b2b_outreach.py (Outreach Intelligence fields per lead), signal_platform/runtime/progress.py (Redis live run progress), signal_platform/api/routes_runs.py (progress endpoints).

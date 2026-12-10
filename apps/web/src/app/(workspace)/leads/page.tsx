@@ -43,6 +43,15 @@ export default function LeadsPage() {
     col.accessor("full_name", { header: "Name", cell: (i) => <span className="font-medium">{i.getValue() ?? "—"}</span> }),
     col.accessor("role_title", { header: "Role", enableSorting: false, meta: { wide: true }, cell: (i) => <span className="text-ink-2">{i.getValue() ?? "—"}</span> }),
     col.accessor("company", { header: "Company", cell: (i) => i.getValue() ?? "—" }),
+    col.display({ id: "why", header: "Why this lead", meta: { wide: true }, cell: (i) => {
+      const l = i.row.original;
+      return l.signal_reason_type ? (
+        <div className="max-w-[300px] min-w-0" data-testid="why-cell">
+          <div className="flex flex-wrap items-center gap-1"><Badge tone="blue">{l.signal_reason_type}</Badge>
+            {l.matched_terms.slice(0, 2).map((t) => <Badge key={t} tone="outline">{t}</Badge>)}</div>
+          <div className="mt-1 truncate text-[12px] text-ink-2">{l.pain_or_achievement}</div>
+        </div>) : <span className="text-ink-3">—</span>;
+    } }),
     col.accessor("client", { header: "Client", enableSorting: false, meta: { wide: true }, cell: (i) => i.getValue() ? <Badge tone="outline">{i.getValue()}</Badge> : <span className="text-ink-3">—</span> }),
     col.accessor("crm_stage", { header: "Stage", cell: (i) => <Badge tone={STAGE_TONE[i.getValue()]}>{i.getValue()}</Badge> }),
     col.accessor("rating_stars", { header: "Rating", cell: (i) => <Stars value={i.getValue()} /> }),
@@ -98,7 +107,7 @@ export default function LeadsPage() {
               <TR key={r.id} data-testid="lead-row" className="cursor-pointer hover:bg-canvas" onClick={() => setSel(r.original.id)}>
                 {r.getVisibleCells().map((c) => <TD key={c.id} className={(c.column.columnDef.meta as { wide?: boolean } | undefined)?.wide ? "hidden md:table-cell" : undefined}>{flexRender(c.column.columnDef.cell, c.getContext())}</TD>)}
               </TR>))}
-            {!data.loading && !data.data?.items.length ? <TR><TD colSpan={7} className="p-0"><GlassEmptyState icon={Table2} title="No leads match" hint="Try a different stage or search term." /></TD></TR> : null}
+            {!data.loading && !data.data?.items.length ? <TR><TD colSpan={8} className="p-0"><GlassEmptyState icon={Table2} title="No leads match" hint="Try a different stage or search term." /></TD></TR> : null}
           </TBody>
         </Table>
         <div className="flex items-center justify-between border-t border-hairline px-4 py-3 text-[13px] text-ink-2">
