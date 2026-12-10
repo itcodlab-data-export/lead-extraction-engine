@@ -13,3 +13,9 @@ dnspython==2.7.0
 pytest==9.1.1
 pytest-timeout
 ruff
+# legacy extraction sources imported by runtime/runner via adapters/legacy_sources (same pins as root requirements.txt)
+python-jobspy==1.1.82
+beautifulsoup4==4.12.3
+tldextract==5.1.3
+gspread==6.1.4
+pandas==2.2.3

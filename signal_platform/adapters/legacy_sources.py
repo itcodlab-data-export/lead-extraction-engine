@@ -31,6 +31,8 @@ def run_connector(name, budget_sec=120):
         fn = _registry()[name]
     except KeyError:
         return [], "UNKNOWN_CONNECTOR"
+    except Exception as e:                      # missing legacy dependency etc. must fail this connector only
+        return [], type(e).__name__
     try:
         return list(fn(time.time() + budget_sec) or []), None
     except Exception as e:                      # one source failing never stops the run
