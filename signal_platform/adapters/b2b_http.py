@@ -1,10 +1,12 @@
 """SSRF-safe, polite HTTP for the B2B discovery connector (₹0, no key). Only public http/https hosts: the pinned adapter
 (security/ssrf.py) refuses loopback, private, link-local and metadata addresses on every request AND every redirect hop.
 Timeout is 8s, bodies are capped, and a short pause between requests keeps the crawl polite. Never raises."""
-import socket, time
+import logging, socket, time
+from urllib.parse import urlsplit
 import requests
 from signal_platform.security import pinned_http, ssrf
 
+log = logging.getLogger("signal.b2b")
 UA = "SignalB2BDiscovery/1.0 (polite public-data crawler; contact: itcodlab.com)"
 TIMEOUT = 8
 MAX_BYTES = 500_000
@@ -36,8 +38,10 @@ def request(s, method, url, **kw):
     time.sleep(POLITE_SEC)
     try:
         r = s.request(method, url, timeout=TIMEOUT, allow_redirects=True, stream=True, **kw)
+        if r.status_code != 200: log.info("http %s from %s", r.status_code, urlsplit(url).hostname)
         return _read(r) if r.status_code == 200 else ""
-    except Exception:
+    except Exception as e:
+        log.info("http error %s from %s", type(e).__name__, urlsplit(url).hostname)
         return ""
 
 def get_text(s, url, **kw): return request(s, "GET", url, **kw)

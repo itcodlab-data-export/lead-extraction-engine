@@ -1,7 +1,7 @@
 """Source B: public web search + first-party website contact extractor (₹0, no key). Finds company sites for the client's
 segments/keywords/cities, then reads only that site's own homepage / contact / about page for a public business email,
 phone and description. Search engines are best-effort: any failure returns [] (one source never stops a run)."""
-import html, re
+import base64, html, logging, re
 from urllib.parse import parse_qs, quote_plus, unquote, urlsplit
 from bs4 import BeautifulSoup
 from signal_platform.adapters import b2b_http as http
@@ -11,23 +11,39 @@ SKIP = ("facebook.", "instagram.", "linkedin.", "twitter.", "x.com", "youtube.",
 EMAIL = re.compile(r"[A-Za-z0-9._%+\-]{1,64}@[A-Za-z0-9\-]{1,63}(?:\.[A-Za-z0-9\-]{1,63})*\.[A-Za-z]{2,10}")
 PHONE = re.compile(r"(?:\+?91[\s\-]?)?\(?0?([6-9]\d{4})[\s\-]?(\d{5})\b")
 JUNK = ("@example.", "sentry", "wixpress", "domain.com", "email.com", "yourname", "@2x", ".png", ".jpg", ".webp", ".gif", ".svg")
+SKIP += ("edustoke.", "kiddenz.", "proeves.", "educonnectin.", "preschooldekho.", "tradeindia.", "exportersindia.", "99acres.", "magicbricks.",
+         "housing.com", "nobroker.", "commonfloor.", "makaan.", "squareyards.", "medium.", "blogspot.", "wordpress.com", "glassdoor.",
+         "naukri.", "indeed.", "shiksha.", "collegedunia.", "mapsofindia.", "zaubacorp.", "crunchbase.", "clutch.co", "wikihow.", "quora.")
+LISTY = re.compile(r"\b(best|top \d+|top ten|list of|directory|compare|reviews?|near me|fees|admissions?|schools? in|companies in|suppliers in|"
+                   r"dealers in|manufacturers in|builders in|developers in|wholesalers in)\b", re.I)
+log = logging.getLogger("signal.b2b")
 PATHS = ("/", "/contact", "/contact-us", "/about", "/about-us")
 
 def domain(url):
     h = (urlsplit(url if "//" in url else "//" + url).hostname or "").lower()
     return h[4:] if h.startswith("www.") else h
 
+def target(href):
+    """Real destination of a search-result link (DuckDuckGo uddg=, Bing u=a1<base64url>), or the link itself."""
+    qs = parse_qs(urlsplit(href).query)
+    if "uddg" in qs: return unquote(qs["uddg"][0])
+    u = (qs.get("u") or [""])[0]
+    if u.startswith("a1"):
+        try: return base64.urlsafe_b64decode(u[2:] + "=" * (-len(u[2:]) % 4)).decode()
+        except Exception: return ""
+    return href
+
 def search(s, q, limit=8):
-    """DuckDuckGo HTML, Bing HTML fallback. Returns de-duplicated public company homepages."""
+    """Bing HTML, DuckDuckGo HTML fallback (a bot-challenge page simply yields nothing). Returns public company homepages."""
     urls = []
-    for base, pat in (("https://html.duckduckgo.com/html/?q=", "a.result__a"), ("https://www.bing.com/search?q=", "li.b_algo h2 a")):
+    for base, pat in (("https://www.bing.com/search?q=", "li.b_algo h2 a"), ("https://html.duckduckgo.com/html/?q=", "a.result__a")):
         page = http.get_text(s, base + quote_plus(q))
         for a in BeautifulSoup(page, "html.parser").select(pat):
-            href = a.get("href") or ""
-            if "uddg=" in href: href = unquote(parse_qs(urlsplit(href).query).get("uddg", [""])[0])
+            href = target(a.get("href") or "")
             if href.startswith("http") and not any(k in domain(href) for k in SKIP):
                 root = f"{urlsplit(href).scheme}://{urlsplit(href).netloc}"
                 if root not in urls: urls.append(root)
+        log.info("web search results: %d (page %d bytes)", len(urls), len(page))
         if urls: break
     return urls[:limit]
 

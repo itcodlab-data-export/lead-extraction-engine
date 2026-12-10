@@ -24,14 +24,16 @@ OVERPASS = {"elements": [
     {"type": "node", "id": 4, "tags": {"amenity": "kindergarten"}}]}
 HOME = """<html><head><title>Sunshine Kids Preschool | Nagpur</title><meta name="description" content="Preschool and daycare"></head>
 <body><a href="mailto:admissions@sunshine-kids.test">mail</a> Call 90000 00002</body></html>"""
-SEARCH = '<html><a class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Ftoy-mart.test%2Fhome">Toy Mart</a></html>'
+_U = "a1" + __import__("base64").urlsafe_b64encode(b"https://toy-mart.test/home").decode().rstrip("=")
+SEARCH = ('<html><li class="b_algo"><h2><a href="https://www.bing.com/ck/a?!&&p=x&u=' + _U + '&ntb=1">Toy Mart</a></h2></li>'
+          '<li class="b_algo"><h2><a href="https://www.bing.com/ck/a?u=a1aHR0cHM6Ly93d3cuZWR1c3Rva2UuY29tL3gx">list</a></h2></li></html>')
 TOYMART = "<html><title>Toy Mart - wholesale toys</title><body>Wholesale toys. Write to hello@toy-mart.test</body></html>"
 
 class Fake(HTTPAdapter):
     def __init__(self): super().__init__(); self.urls = []
     def send(self, request, **kw):
         self.urls.append(request.url); u = request.url
-        body = (json.dumps(OVERPASS) if "interpreter" in u else SEARCH if "duckduckgo" in u else HOME if "sunshine" in u
+        body = (json.dumps(OVERPASS) if "interpreter" in u else SEARCH if "bing.com" in u else HOME if "sunshine" in u
                 else TOYMART if "toy-mart" in u else "")
         r = requests.Response(); r.status_code = 200 if body else 404; r._content = body.encode(); r._content_consumed = True
         r.encoding, r.url = "utf-8", u

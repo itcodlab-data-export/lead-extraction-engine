@@ -2,11 +2,12 @@
 keywords, locations) with no paid key: Source A = OpenStreetMap businesses, Source B = public web search + each company's own
 website contact page. Output = legacy-style signal dicts carrying a real `contact` (email / phone / website) read from public
 sources; nothing is invented. Pure orchestration: HTTP lives in b2b_http, parsing in b2b_osm / b2b_web."""
-import re, time
+import logging, re, time
 from concurrent.futures import ThreadPoolExecutor
 from signal_platform.adapters import b2b_http as http, b2b_osm as osm, b2b_web as web
 
 NAME = "b2b_business_discovery"
+log = logging.getLogger("signal.b2b")
 
 def _words(icp):
     txt = " ".join((icp.get("target_buyer_segments") or []) + (icp.get("target_keywords") or []))
@@ -38,20 +39,25 @@ def _fill(s, b):
 
 def osm_phone(raw): return web.e164(raw) if raw else ""
 
-def _from_web(icp, s, ok, seen):
+def _queries(icp):
+    cities = osm.cities(icp)[:4] or ["India"]
+    parts = [p.strip() for seg in (icp.get("target_buyer_segments") or []) for p in re.split(r"[/&,;]", seg) if len(p.strip()) > 3]
+    terms = (parts + list(icp.get("target_keywords") or []))[:8]
+    return [(f"{t} {c} contact us", c) for c in cities for t in terms][:24]
+
+def _from_web(icp, s, ok, seen, workers=4):
     words, out, segs = _words(icp), [], icp.get("target_buyer_segments") or icp.get("target_keywords") or []
-    qs = [f"{seg} {city}" for seg in segs[:4] for city in (osm.cities(icp)[:4] or ["India"])]
-    for q in qs:
+    for q, city in _queries(icp):
         if not ok(): break
-        for root in web.search(s, q):
+        roots = [r for r in web.search(s, q) if web.domain(r) not in seen][:6]
+        with ThreadPoolExecutor(workers) as ex: pages = list(ex.map(lambda r: web.contacts(s, r) if ok() else None, roots))
+        for root, got in zip(roots, pages):
             d = web.domain(root)
-            if d in seen or not ok(): continue
-            got = web.contacts(s, root)
-            if not (got["email"] or got["phone"]): continue
+            if not got or d in seen or not (got["email"] or got["phone"]) or web.LISTY.search(got["title"]): continue
             if not any(w in (got["text"] + " " + d).lower() for w in words): continue
             seen.add(d)
             name = re.split(r"\s[|\-–:]\s", got["title"])[0].strip() or d
-            out.append((name, got, next(iter(segs), ""), q.split()[-1]))
+            out.append((name, got, next((x for x in segs if any(w in x.lower() for w in words)), segs[0] if segs else ""), city))
     return out
 
 def fetch(icp, deadline, s=None, workers=4):
@@ -72,4 +78,5 @@ def fetch(icp, deadline, s=None, workers=4):
             sigs.append(_signal(name, "company website", city, seg, got, got["website"]))
     except Exception:
         pass
+    log.info("b2b discovery: %d signals (osm+web)", len(sigs))
     return sigs[:cap]
