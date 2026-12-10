@@ -45,3 +45,5 @@ Modules: crm/meta_webhook.py, crm/capi.py, api/routes_crm.py, ai/catalog.py (+ca
 - 2026-11-13: specified provisions (consent manager registration) in force.
 - 2027-05-13: main Data Fiduciary obligations (Sections 3-17) and Section 33 penalties in force.
 Erasure (`retention.erase_contact_pii`) and consent records are built now.
+
+- adapters/b2b_serper.py, b2b_queries.py, b2b_intent.py added (2026-12-11): Serper intent discovery + 4-pillar quality gate.

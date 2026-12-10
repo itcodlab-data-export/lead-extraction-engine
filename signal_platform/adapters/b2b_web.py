@@ -17,7 +17,7 @@ SKIP += ("edustoke.", "kiddenz.", "proeves.", "educonnectin.", "preschooldekho."
          "dictionary.", "merriam-webster.", "cambridge.org", "thefreedictionary.", "microsoft.", "yahoo.", "brave.com", "mojeek.", "pbskids.",
          "realtor.com", "zillow.", "niche.com", "winnie.com", "tofler.", "cheaperthandirt.", "bulk.com", "bulkapparel.", "britannica.", "timesofindia.", "hindustantimes.", "indiatimes.", "ndtv.", "moneycontrol.",
          "economictimes.", "livemint.", "thehindu.", "news18.", "mouthshut.", "ambitionbox.", "sulekha.", "yellowpages.", "askme.", "grotal.",
-         "kompass.", "alibaba.", "aliexpress.", "ebay.", "etsy.", "walmart.", "target.com", "gov.in", "nic.in", "youtu.be", "tiktok.", "scribd.")
+         "kompass.", "homesnacks.", "alibaba.", "aliexpress.", "ebay.", "etsy.", "walmart.", "target.com", "gov.in", "nic.in", "youtu.be", "tiktok.", "scribd.")
 LISTY = re.compile(r"\b(best|top \d+|top ten|list of|directory|compare|reviews?|near me|fees|admissions?|schools? in|companies in|suppliers in|"
                    r"dealers in|manufacturers in|builders in|developers in|wholesalers in)\b", re.I)
 log = logging.getLogger("signal.b2b")
@@ -33,7 +33,7 @@ def e164(raw):
 
 def contacts(s, root, max_pages=4):
     """First-party read of one site -> {email, phone, website, text}. Empty strings when nothing public is found."""
-    emails, phones, text, title, dom, got, name = [], [], "", "", domain(root), 0, ""
+    emails, phones, text, title, dom, got, name, body = [], [], "", "", domain(root), 0, "", ""
     for p in PATHS:
         if got >= max_pages: break
         page = http.get_text(s, root + p)
@@ -50,9 +50,9 @@ def contacts(s, root, max_pages=4):
         for a in soup.select("a[href^=mailto], a[href^=tel]"):
             h = unquote(a["href"]).split("?")[0]
             (emails if h.startswith("mailto") else phones).append(h.split(":", 1)[1])
-        body = html.unescape(soup.get_text(" "))
-        emails += EMAIL.findall(body); phones += ["".join(m) for m in PHONE.findall(body)]
+        btxt = html.unescape(soup.get_text(" ")); body += " " + " ".join(btxt.split())[:1800]
+        emails += EMAIL.findall(btxt); phones += ["".join(m) for m in PHONE.findall(btxt)]
     good = sorted({e.lower() for e in emails if not any(j in e.lower() for j in JUNK)}, key=lambda e: (not e.endswith("@" + dom), e))
     good = [e for e in good if mail.valid(e)]
     ph = next((e164(x) for x in phones if e164(x)), "")
-    return {"email": good[0] if good else "", "phone": ph, "website": root, "title": title[:120], "name": name, "text": text.strip()[:300]}
+    return {"email": good[0] if good else "", "phone": ph, "website": root, "title": title[:120], "name": name, "text": text.strip()[:300], "body": body.strip()[:4000]}

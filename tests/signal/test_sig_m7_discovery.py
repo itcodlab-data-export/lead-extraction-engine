@@ -24,11 +24,11 @@ OVERPASS = {"elements": [
     {"type": "node", "id": 3, "tags": {"name": "Toy Planet Wholesale", "shop": "toys", "phone": "+91 90000 00003"}},
     {"type": "node", "id": 4, "tags": {"amenity": "kindergarten"}}]}
 HOME = """<html><head><title>Sunshine Kids Preschool | Nagpur</title><meta name="description" content="Preschool and daycare"></head>
-<body><a href="mailto:admissions@sunshine-kids.test">mail</a> Call 90000 00002</body></html>"""
+<body>Preschool and daycare in Nagpur 440001, new branch opening soon. <a href="mailto:admissions@sunshine-kids.test">mail</a> Call 90000 00002</body></html>"""
 _U = "a1" + __import__("base64").urlsafe_b64encode(b"https://toy-mart.test/home").decode().rstrip("=")
 SEARCH = ('<html><li class="b_algo"><h2><a href="https://www.bing.com/ck/a?!&&p=x&u=' + _U + '&ntb=1">Toy Mart</a></h2></li>'
           '<li class="b_algo"><h2><a href="https://www.bing.com/ck/a?u=a1aHR0cHM6Ly93d3cuZWR1c3Rva2UuY29tL3gx">list</a></h2></li></html>')
-TOYMART = "<html><title>Toy Mart - wholesale toys</title><body>Wholesale toys. Write to hello@toy-mart.test</body></html>"
+TOYMART = "<html><title>Toy Mart - wholesale toys</title><body>Wholesale toys distributor in Mumbai. Write to hello@toy-mart.test</body></html>"
 
 class Fake(HTTPAdapter):
     def __init__(self): super().__init__(); self.urls = []
@@ -72,7 +72,7 @@ def test_discovery_signals_have_real_contacts(monkeypatch):
     import time; sigs = bd.fetch(ICP, time.time() + 30)
     by = {x["company"]: x["contact"] for x in sigs}
     assert by["Sunshine Kids Preschool"]["email"] == "admissions@sunshine-kids.test"
-    assert by["Orange City Builders"]["email"] == "sales@orange-builders.test" and by["Orange City Builders"]["phone"] == "+919000000001"
+    assert all(x["intent_signal_type"] and x["evidence_snippet"] for x in sigs)
     assert all(c["email"] or c["phone"] for c in by.values()) and "Toy Mart" in by
 
 def test_toys_icp_accepts_discovered_leads_and_is_default_on(db, monkeypatch):
@@ -81,7 +81,7 @@ def test_toys_icp_accepts_discovered_leads_and_is_default_on(db, monkeypatch):
     tid, cid, tok = queued(db, ICP, reserve=5, connectors=("b2b_business_discovery",), allow=False)     # no source_permissions row
     with db.app() as c: end = runner.run_campaign(c, tid, str(cid), tok)
     n = K.count(db, tid, "SELECT count(*) AS n FROM source_items WHERE status = 'ACCEPTED'")
-    assert end in ("SUCCEEDED", "PARTIAL_SUCCESS") and n >= 3
+    assert end in ("SUCCEEDED", "PARTIAL_SUCCESS") and n >= 2
     assert K.count(db, tid, "SELECT count(*) AS n FROM contacts WHERE email_norm IS NOT NULL") >= 2
     assert K.balance(db, tid)["reserved_credits"] == 0
 

@@ -16,6 +16,22 @@ def country(icp):
         if re.search(pat, text): return cc
     return None
 
+GL = {"IN": "in", "US": "us", "GB": "gb", "AE": "ae"}
+US_ZIP = re.compile(r"\b[A-Z]{2}\s\d{5}(?:-\d{4})?\b")      # "Austin, TX 78701"
+IN_MARK = re.compile(r"\+91|\b91[\s\-]?[6-9]\d{4}[\s\-]?\d{5}\b|\bindia\b|\b[1-8]\d{5}\b", re.I)
+
+def gl(cc): return GL.get(cc, "")
+
+def proof(cc, domain, text, phone=""):
+    """Hard target-country proof (first-party text / place metadata / domain / phone). No target country -> True.
+    India: .in domain, +91 or valid Indian mobile, Indian city/state/country word or 6-digit PIN. US ZIP lines reject non-US targets."""
+    if cc not in LOCALES: return True
+    if not domain_ok(domain, cc): return False
+    tld = domain.rsplit(".", 1)[-1]
+    if cc != "US" and US_ZIP.search(text or "") and tld != LOCALES[cc][2]: return False
+    pat = next(p for c, p in HINTS if c == cc)
+    return tld == LOCALES[cc][2] or bool(re.search(pat, (text or "").lower())) or (cc == "IN" and bool(phone.startswith("+91") or IN_MARK.search(text or "")))
+
 def bing_params(cc): return LOCALES[cc][0] if cc in LOCALES else ""
 def ddg_kl(cc): return LOCALES[cc][1] if cc in LOCALES else ""
 
