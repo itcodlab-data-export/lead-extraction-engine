@@ -110,6 +110,6 @@ def test_runner_records_provider_on_run(db, monkeypatch):
     quota.reset()
 
 def test_feeds_never_keep_private_contacts():
-    ok, lead = classify.judge(PROF, post("Looking for plot in Nagpur 25 lakh", "Suggest please, call me 9876543210 or mail a@b.in"), NOW)
+    ok, lead = classify.judge(PROF, post("Looking for plot in Nagpur 25 lakh", "Suggest please, call me 9876543210 or mail buyer@example.com"), NOW)
     blob = json.dumps(lead, default=str)
-    assert ok == "ok" and "9876543210" not in blob and "a@b.in" not in blob
+    assert ok == "ok" and "9876543210" not in blob and "buyer@example.com" not in blob
