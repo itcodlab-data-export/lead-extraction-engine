@@ -6,6 +6,13 @@ from signal_platform.connectors.b2c_public_intent import lexicon as lx, score as
 def clean(text):
     return " ".join(re.sub(r"<[^>]+>", " ", html.unescape(str(text or ""))).split())
 
+_MAIL = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)+")
+_PHONE = re.compile(r"(?<!\d)(?:\+?91[\s\-]?)?[6-9]\d{4}[\s\-]?\d{5}(?!\d)")
+
+def redact(text):
+    """Public posts sometimes contain the writer's own phone / email: never stored or shown (public URL + handle only)."""
+    return _PHONE.sub("[phone hidden]", _MAIL.sub("[email hidden]", text or ""))
+
 def reason(prof, t, budget):
     if prof["legal"] and any(re.search(r"\b" + k + r"\b", t) for k in prof["legal"]) and lx.DOUBT.search(t):
         return f"{prof['legal'][0].upper()} / Legal Verification Doubt"

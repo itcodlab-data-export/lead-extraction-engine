@@ -41,6 +41,7 @@ def _stream(name, i, trk, res, rnd=0, skip=()):
         feed.cancel = True                           # target reached / paused / crashed: stop crawling immediately
     th.join(timeout=5)
     if "e" in box: raise box["e"]
+    if feed.stats.get("provider"): res["provider"] = feed.stats["provider"]
     sigs, res["err"] = box.get("r", ([], "NO_RESULT"))
     if not feed.stats["accepted"]: yield from sigs   # connector that ignored the sink (older/mocked): save what it returned
 
@@ -134,6 +135,10 @@ def run_campaign(conn, tid, cid, token, worker_id="w1", redis=None):
             if name in ls.ICP_CONNECTORS:            # paid-search state for the UI badge; the run itself already switched to free feeds
                 search_status.mark(redis, quota.state() if os.environ.get("SERPER_API_KEY", "").strip() else "NO_KEY")
                 if quota.exhausted(): trk.event("Paid search quota spent: using free public feeds")
+                used = res_.get("provider") or quota.provider()
+                trk.s["discovery_provider_used"] = used; trk.update(force=True)
+                with session.tenant_tx(conn, tid, "SYSTEM") as c:
+                    journal.emit_event(c, tid, "connector.discovery", {"connector": name, "discovery_provider_used": used}, cid)
             err = res_["err"]
             _run_row(conn, tid, cid, name, "FAILED" if err else "DONE", err, rid); any_ok = any_ok or not err
         end = _finish(conn, tid, cid, token, ctx["hold"], ctx["accepted"], ctx["target"], any_ok)

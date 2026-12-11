@@ -24,7 +24,8 @@ def _cities(icp):
     out = []
     for loc in icp.get("target_locations") or []:
         inner = re.findall(r"\(([^)]*)\)", str(loc))
-        parts = [p for p in re.split(r"[,/&;]", ",".join(inner))] if inner else [re.split(r"[,(]", str(loc))[0]]
+        head = re.split(r"[,(]", str(loc))[0]                     # "Nagpur (MIHAN, Besa)": the city itself is a place too
+        parts = [head] + ([p for p in re.split(r"[,/&;]", ",".join(inner))] if inner else [])
         out += [p.strip().lower() for p in parts if p.strip() and p.strip().lower() not in COUNTRY_WORDS]
     return list(dict.fromkeys(out))
 

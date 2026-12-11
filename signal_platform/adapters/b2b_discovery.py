@@ -4,7 +4,7 @@ enriched on its own website and kept only if b2b_intent.judge passes (buyer segm
 sources; nothing is invented. Pure orchestration: HTTP lives in b2b_http, parsing in b2b_osm / b2b_web."""
 import logging, re, time
 from concurrent.futures import ThreadPoolExecutor
-from signal_platform.adapters import b2b_outreach as outreach, b2b_geo as geo, b2b_http as http, b2b_intent as intent, b2b_osm as osm, b2b_search as search, b2b_serper as serper, b2b_web as web
+from signal_platform.adapters import b2b_outreach as outreach, b2b_geo as geo, b2b_http as http, b2b_intent as intent, b2b_news as news, b2b_osm as osm, b2b_search as search, b2b_serper as serper, b2b_web as web
 
 NAME = "b2b_business_discovery"
 log = logging.getLogger("signal.b2b")
@@ -46,7 +46,7 @@ class Feed:
     """Thread-safe hand-off of accepted signals + live funnel counters from the discovery thread to the runner (incremental save)."""
     def __init__(self):
         import queue; self.q, self.done, self.cancel = queue.Queue(), False, False
-        self.stats = {"candidates": 0, "crawled": 0, "contacts": 0, "filtered_out": 0, "accepted": 0, "stage": "Discovering Queries"}
+        self.stats = {"candidates": 0, "crawled": 0, "contacts": 0, "filtered_out": 0, "accepted": 0, "stage": "Discovering Queries", "provider": ""}
     def put(self, sig): self.q.put(sig); self.stats["accepted"] += 1
 
 def _one(s, c, cc, icp, ok, seen, feed):
@@ -92,10 +92,16 @@ def fetch(icp, deadline, s=None, workers=14, sink=None, rnd=0, skip=()):
     s.deadline, cc = deadline, geo.country(icp)
     cap, sigs, seen = max(60, 3 * int(icp.get("target_lead_count") or 20)), [], (skip if isinstance(skip, set) else set(skip))
     try:
-        cands = serper.candidates(icp, s, cc, ok, 12, rnd) or _engines(icp, s, cc, ok, workers)
+        paid = serper.candidates(icp, s, cc, ok, 12, rnd)
+        if sink: sink.stats["provider"] = "serper" if paid else "direct_free_feeds"
+        cands = paid or _engines(icp, s, cc, ok, workers)
         if sink: sink.stats["candidates"] = len(cands)
-        log.warning("b2b candidates=%d", len(cands))
+        log.warning("b2b candidates=%d provider=%s", len(cands), "serper" if paid else "direct_free_feeds")
         sigs = _judge(icp, cc, cands, s, ok, seen, cap, workers, sink)
+        if len(sigs) < cap and ok() and not paid:                # Rs 0: companies named in fresh trigger news (new branch, launch, ...)
+            extra = news.candidates(icp, s, cc, ok)
+            if sink: sink.stats["candidates"] += len(extra)
+            sigs += _judge(icp, cc, extra, s, ok, seen, cap - len(sigs), workers, sink)
         if len(sigs) < cap and ok():
             extra = _osm(icp, s, ok)
             if sink: sink.stats["candidates"] += len(extra)

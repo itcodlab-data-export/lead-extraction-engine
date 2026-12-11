@@ -10,7 +10,7 @@ RSS = "https://www.reddit.com/r/{sub}/search.rss?q={q}&restrict_sr=on&sort=new&t
 JSON = "https://www.reddit.com/r/{sub}/search.json?q={q}&restrict_sr=on&sort=new&t=year&limit=25&raw_json=1"
 UA = "SignalPublicIntent/1.0 (public posts only; read-only search)"
 NS = "{http://www.w3.org/2005/Atom}"
-NATIONAL = ("IndianRealEstate", "IndiaInvestments", "personalfinanceindia")
+NATIONAL = ("IndianRealEstate", "IndiaInvestments", "personalfinanceindia", "india")
 
 def parse(txt):
     """Atom feed text -> [{url, title, snippet, date, cap_days, handle}]; [] for anything that is not a safe, well-formed feed."""
