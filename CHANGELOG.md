@@ -93,6 +93,7 @@ APPROVED-BY-FAIZ: 2026-11-26 PR4 protected files ok
 - Migration 008 adds nullable contacts.outreach JSONB (signal_reason_type, pain_or_achievement, matched_terms, evidence_snippet, source_url, outreach_hook); API /v1/leads and the CSV/XLSX export expose all six; /leads shows reason badge, matched terms, preview and a Why This Lead drawer with Copy Outreach Hook.
 - Runner streams accepted leads from the discovery thread and saves them batch-by-batch; Tracker writes tiny Redis progress JSON (rate limited, 6h TTL, no PII); GET /v1/runs/active and /v1/runs/{id}/progress; /campaigns shows a Live Runner panel that polls only while a run is queued/running.
 - 2026-12-11 PR #21: multi-round discovery until target (no stoppage).
+- 2026-12-12 b2c_public_intent: legal public buyer-intent discovery connector for B2C (Serper + public Reddit feeds, anti-broker/portal gate, outreach intelligence with platform/public_handle/freshness). Details: docs/signal/CHANGELOG.md.
 
 ## 2026-12-11 Signal mobile overflow fix
 - Mobile audit (375x812) found / and /insights wider than the screen: grid items kept min-width auto, so long campaign names and the arc meter pushed cards wider. Card now carries min-w-0 (apps/web only, one class). Details: docs/signal/CHANGELOG.md.

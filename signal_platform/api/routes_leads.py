@@ -31,7 +31,8 @@ def list_(stage: str | None = None, client: str | None = None, q: str | None = Q
                          [*args, size, (page - 1) * size]).fetchall()
     return {"total": total, "page": page, "size": size, "items": [_flat(r) for r in rows]}
 
-OUT_KEYS = ("signal_reason_type", "pain_or_achievement", "matched_terms", "evidence_snippet", "source_url", "outreach_hook")
+OUT_KEYS = ("signal_reason_type", "pain_or_achievement", "matched_terms", "evidence_snippet", "source_url", "outreach_hook",
+            "platform", "public_handle", "post_date", "freshness_badge")
 
 def _flat(r):
     """Lead row + the six Outreach Intelligence fields as top-level keys (None / [] when a lead has none)."""

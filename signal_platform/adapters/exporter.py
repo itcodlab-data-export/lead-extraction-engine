@@ -5,7 +5,7 @@ from openpyxl import Workbook
 
 COLUMNS = ["contact_id", "full_name", "role_title", "company", "domain", "email", "phone", "profile_url", "crm_stage",
            "rating_stars", "origin_class", "country_code", "created_at", "signal_reason_type", "pain_or_achievement", "matched_terms",
-           "evidence_snippet", "source_url", "outreach_hook"]
+           "evidence_snippet", "source_url", "outreach_hook", "platform", "public_handle", "post_date", "freshness_badge"]
 
 def rows(c, stage=None, limit=50000):
     return c.execute("""SELECT ct.id AS contact_id, ct.full_name, ct.role_title, co.name AS company, co.root_domain AS domain,

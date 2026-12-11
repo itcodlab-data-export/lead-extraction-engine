@@ -14,13 +14,13 @@ MAX_ROUNDS = int(os.environ.get("SIGNAL_MAX_ROUNDS", "8"))
 B2B_SEC = int(os.environ.get("SIGNAL_B2B_SEC", "180"))      # hard discovery budget: every HTTP request stops at it
 
 def _fetch(name, i):
-    if name == b2b_discovery.NAME: return ls.run_connector(name, B2B_SEC, icp=i)
+    if name in ls.ICP_CONNECTORS: return ls.run_connector(name, B2B_SEC, icp=i)
     return ls.run_connector(name, CONNECTOR_SEC)
 
 def _stream(name, i, trk, res, rnd=0, skip=()):
-    """Yield signals as the connector finds them. b2b discovery runs in a thread and hands each accepted lead over at once, so
+    """Yield signals as the connector finds them. An ICP-driven connector runs in a thread and hands each accepted lead over at once, so
     leads are saved batch-by-batch (incremental) and survive a mid-run crash/budget stop. res['err'] gets the connector error."""
-    if name != b2b_discovery.NAME:
+    if name not in ls.ICP_CONNECTORS:
         sigs, res["err"] = _fetch(name, i); yield from sigs; return
     feed, box = b2b_discovery.Feed(), {}
     def work():
@@ -130,7 +130,7 @@ def run_campaign(conn, tid, cid, token, worker_id="w1", redis=None):
                     if _pause_requested(conn, tid, cid, token): return "PAUSED"
                 dry = 0 if ctx["accepted"] > before else dry + 1
                 rnd += 1
-                if name != b2b_discovery.NAME or ctx["accepted"] >= ctx["target"] or time.time() > ctx["deadline"] or dry >= 3 or rnd >= MAX_ROUNDS: break
+                if name not in ls.ICP_CONNECTORS or ctx["accepted"] >= ctx["target"] or time.time() > ctx["deadline"] or dry >= 3 or rnd >= MAX_ROUNDS: break
             err = res_["err"]
             _run_row(conn, tid, cid, name, "FAILED" if err else "DONE", err, rid); any_ok = any_ok or not err
         end = _finish(conn, tid, cid, token, ctx["hold"], ctx["accepted"], ctx["target"], any_ok)

@@ -1,0 +1,61 @@
+"""`b2c_public_intent`: public buyer-intent listening for B2C campaigns (any niche / city). Finds people who PUBLICLY asked a buying question
+(forums, Q&A, social posts, public feeds), keeps only fresh, in-geo, real-buyer posts and returns one Signal per thread with outreach intelligence.
+Actionable channel = reply on the public thread or message the self-published public handle. It never logs in, never reads private groups or broker
+databases, and never extracts or guesses a consumer's private email or phone. Pure orchestration: wording in lexicon, scoring in score, I/O in serper / reddit."""
+import collections, datetime as dt, logging, time
+from concurrent.futures import ThreadPoolExecutor
+from signal_platform.adapters import b2b_http as http
+from signal_platform.connectors.b2c_public_intent import classify, dates, platforms, profile, queries, reddit, serper, signal
+from signal_platform.connectors.b2c_public_intent.profile import NAME
+
+log = logging.getLogger("signal.b2c")
+HARD = ("portal", "seller", "offgeo", "stale")          # rejected before the buyer-intent / score check
+
+def _age(p, now):
+    return dates.age_days(p["date"], now) if p.get("date") else (p["cap_days"] * 0.6 if p.get("cap_days") else 400.0)
+
+def _collect(s, prof, cc, rnd, ok, workers, sink):
+    items, posts = queries.build(prof, rnd, 36), []
+    for tbs in serper.TIERS:                             # freshest first: past 30 days, then past 12 months
+        if not ok(): break
+        with ThreadPoolExecutor(workers) as ex:
+            for res in ex.map(lambda it: serper.search(s, it[0], cc, tbs) if ok() else [], items): posts += res
+        if sink: sink.stats["candidates"] = len(posts)
+    if ok(): posts += reddit.collect(s, prof, rnd, ok)
+    best = {}
+    for p in posts:                                      # one entry per thread: keep the one with a real date
+        k = platforms.canon(p["url"])
+        if k not in best or (p.get("date") and not best[k].get("date")): best[k] = p
+    return list(best.values())
+
+def fetch(icp, deadline, s=None, workers=10, sink=None, rnd=0, skip=()):
+    """Signals for real public buyers, freshest first. Never raises; stops at `deadline`; with `sink` (a Feed) each kept lead is pushed at once."""
+    icp, s = icp or {}, s or http.session()
+    s.deadline = deadline
+    ok = lambda: time.time() < deadline and not (sink and sink.cancel)
+    prof, seen, sigs, n = profile.build(icp), (skip if isinstance(skip, set) else set(skip)), [], collections.Counter()
+    cap, now = max(60, 3 * int(icp.get("target_lead_count") or 20)), dt.datetime.now(dates.UTC)
+    try:
+        if not serper.key(): log.warning("SERPER_API_KEY_MISSING: b2c_public_intent uses public feeds only")
+        if sink: sink.stats["stage"] = "Filtering Geo & Directories"
+        posts = sorted(_collect(s, prof, prof["country"], rnd, ok, workers, sink), key=lambda p: _age(p, now))
+        if sink: sink.stats.update(candidates=len(posts), stage="Scoring Intent & Saving")
+        for p in posts:
+            if not ok() or len(sigs) >= cap: break
+            c = platforms.canon(p["url"])
+            if c in seen: continue
+            seen.add(c)
+            why, lead = classify.judge(prof, p, now)
+            n[why] += 1
+            if sink:
+                sink.stats["crawled"] += 1; sink.stats["contacts"] += why not in HARD; sink.stats["filtered_out"] += why != "ok"
+            if lead:
+                sigs.append(signal.build(prof, lead, icp))
+                if sink: sink.put(sigs[-1])
+    except Exception as e:
+        log.warning("b2c discovery stopped: %s", type(e).__name__)
+    finally:
+        if sink: sink.done = True
+    log.warning("b2c funnel: candidates=%d portal=%d seller=%d offgeo=%d stale=%d no_intent=%d low_score=%d accepted=%d", sum(n.values()), n["portal"], n["seller"],
+                n["offgeo"], n["stale"], n["no_intent"], n["low_score"], n["ok"])
+    return sigs[:cap]
