@@ -100,3 +100,4 @@ APPROVED-BY-FAIZ: 2026-11-26 PR4 protected files ok
 
 ## 2026-12-12 Signal B2B identity gate
 - Run 14 review found portals, brokers, tender/job boards, agencies, media, franchise directories and government bodies among saved B2B leads. New signal_platform/adapters/b2b_identity.py: the buyer segment must describe the company itself and intermediaries are rejected from their own wording (no site lists). Details: docs/signal/CHANGELOG.md.
+- 2026-12-12 Signal b2c_public_intent: promoter ads that open with a rhetorical buyer question, and YouTube/Facebook promo posts without a first-person buyer ask, are now rejected (Nagpur run 1 accepted 5 such ads).

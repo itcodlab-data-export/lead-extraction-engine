@@ -87,3 +87,4 @@ Faiz: (1) add the approval line (see blocker 1) at the bottom of CHANGELOG.md on
 
 ## 2026-12-12 Signal B2B identity gate (PR pending merge)
 - Run 14 leads were about half non-buyers (portals, brokers, tender/job boards, agencies, media, government). Fix: b2b_identity.py identity gate in b2b_intent.judge + tests (signal 209 passed locally). Next: Faiz merges, Render deploy, fresh B2B toys run, then the Nagpur plots B2C run.
+- 2026-12-12 Nagpur run 1 accepted 5 promoter ads and 0 real buyers; PR #24 also carries the b2c seller-ad fix. Re-run after deploy.
