@@ -1,7 +1,7 @@
 """Serper.dev /search client for public buyer posts: gl/hl locked to the campaign country, freshness tiers via `tbs` (past 30 days, then past 12 months).
 SERPER_API_KEY is read from the environment only and is never logged. Result URLs must pass the SSRF guard; nothing is fetched from them here."""
 import json, logging, os
-from signal_platform.adapters import b2b_geo as geo, b2b_http as http
+from signal_platform.adapters import b2b_geo as geo, b2b_http as http, search_quota as quota
 from signal_platform.connectors.b2c_public_intent import dates, guard, platforms
 
 URL = "https://google.serper.dev/search"
@@ -12,10 +12,11 @@ def key():
     return os.environ.get("SERPER_API_KEY", "").strip()
 
 def search(s, q, cc, tbs, page=1):
-    """Posts [{url, title, snippet, date, cap_days, handle}] for one query; [] on any failure or without a key."""
-    if not key(): return []
+    """Posts [{url, title, snippet, date, cap_days, handle}] for one query; [] on any failure, without a key, or while the quota is spent."""
+    if not key() or quota.exhausted(): return []
     body = {"q": q, "hl": "en", "num": 10, "tbs": tbs, **({"gl": geo.gl(cc)} if geo.gl(cc) else {}), **({"page": page} if page > 1 else {})}
-    txt = http.post_text(s, URL, headers={"X-API-KEY": key(), "Content-Type": "application/json"}, data=json.dumps(body))
+    code, txt = http.post_status(s, URL, headers={"X-API-KEY": key(), "Content-Type": "application/json"}, data=json.dumps(body))
+    if quota.note(code, txt) or code != 200: return []
     try:
         data = json.loads(txt) if txt else {}
     except ValueError:

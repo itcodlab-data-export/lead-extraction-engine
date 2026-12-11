@@ -2,6 +2,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from signal_platform.api import deps, schemas
 from signal_platform.db import session
+from signal_platform.runtime import search_status
 from signal_platform.security import jwt_auth, source_registry
 
 router = APIRouter(prefix="/v1")
@@ -23,7 +24,7 @@ def me(p=Depends(deps.ANY_ROLE)):
     return {"user_id": p.user_id, "tenant_id": p.tenant_id, "role": p.role}
 
 @router.get("/overview")
-def overview(p=Depends(deps.ANY_ROLE), c=Depends(deps.conn)):
+def overview(p=Depends(deps.ANY_ROLE), c=Depends(deps.conn), r=Depends(deps.redis_client)):
     with session.tenant_tx(c, p.tenant_id, p.role) as t:
         b = t.execute("SELECT balance, reserved_credits FROM tenant_credit_balances WHERE tenant_id = %s", (p.tenant_id,)).fetchone()
         q = t.execute("SELECT * FROM tenant_quotas WHERE tenant_id = %s", (p.tenant_id,)).fetchone()
@@ -39,7 +40,8 @@ def overview(p=Depends(deps.ANY_ROLE), c=Depends(deps.conn)):
             "credits": {"balance": b["balance"], "reserved": b["reserved_credits"], "available": b["balance"] - b["reserved_credits"]},
             "active_campaigns": act["n"], "zero_credit_skips_30d": skips["n"],
             "quota": {"daily_credit_cap": q["daily_credit_cap"], "consumed_today": used["s"], "daily_lock_quota": q["daily_lock_quota"],
-                      "max_concurrent_campaigns": q["max_concurrent_campaigns"], "tier": q["tier"]}}
+                      "max_concurrent_campaigns": q["max_concurrent_campaigns"], "tier": q["tier"]},
+            "search": {"serper": search_status.read(r)}}
 
 @router.get("/industries")
 def industries(p=Depends(deps.ANY_ROLE), c=Depends(deps.conn)):

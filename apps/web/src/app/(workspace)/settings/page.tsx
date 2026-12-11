@@ -13,6 +13,7 @@ import { Input, Label } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { toast } from "@/components/ui/sonner";
+import { SearchStatusBadge } from "@/components/ui/search-status-badge";
 
 const CATS = [["SELF_DOMAIN", "Our own domain"], ["STAFF", "Staff"], ["CLIENT", "Existing client"], ["COMPETITOR", "Competitor"]];
 
@@ -21,6 +22,7 @@ export default function SettingsPage() {
   const admin = me?.role !== "MEMBER";
   const bl = useApi(api.blocklist);
   const conns = useApi(api.connectors);
+  const ov = useApi(api.overview);
   const [f, setF] = useState({ category: "COMPETITOR", kind: "DOMAIN", value: "" });
   const add = async () => {
     try { await api.block(f); setF({ ...f, value: "" }); toast.success("Added to blocklist"); bl.reload(); }
@@ -30,6 +32,7 @@ export default function SettingsPage() {
     <>
       <PageHeader title="Settings" subtitle="Sources, blocklist and contact rules" />
       <ErrorNote error={bl.error ?? conns.error} />
+      <SearchStatusBadge ov={ov.data} />
       <Card className="mb-6">
         <CardHeader><div><CardTitle>Sources</CardTitle><CardDescription>Only enabled sources can be used in campaigns.</CardDescription></div></CardHeader>
         <CardContent className="grid gap-3 sm:grid-cols-2">

@@ -4,7 +4,7 @@ before any crawl. News hits (a company name + a trigger snippet) are resolved to
 import json, logging, os, re
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urlsplit
-from signal_platform.adapters import b2b_geo as geo, b2b_http as http, b2b_queries as queries, b2b_web as web, b2b_filter as filt
+from signal_platform.adapters import b2b_geo as geo, b2b_http as http, b2b_queries as queries, b2b_web as web, b2b_filter as filt, search_quota as quota
 
 URL = "https://google.serper.dev/"
 log = logging.getLogger("signal.b2b")
@@ -12,9 +12,10 @@ log = logging.getLogger("signal.b2b")
 def key(): return os.environ.get("SERPER_API_KEY", "").strip()
 
 def call(s, kind, q, cc, num=10, page=1):
-    if not key(): return {}
+    if not key() or quota.exhausted(): return {}
     body = {"q": q, "hl": "en", "num": num, **({"gl": geo.gl(cc)} if geo.gl(cc) else {}), **({"page": page} if page > 1 else {})}
-    txt = http.post_text(s, URL + kind, headers={"X-API-KEY": key(), "Content-Type": "application/json"}, data=json.dumps(body))
+    code, txt = http.post_status(s, URL + kind, headers={"X-API-KEY": key(), "Content-Type": "application/json"}, data=json.dumps(body))
+    if quota.note(code, txt) or code != 200: return {}
     try: return json.loads(txt) if txt else {}
     except ValueError: return {}
 
@@ -50,6 +51,10 @@ def candidates(icp, s, cc, ok, workers=12, rnd=0):
         log.warning("SERPER_API_KEY_MISSING: intent discovery falls back to public search engines")
         return []
     items, out, seen = queries.build(icp, cap=60, start=rnd * 60), [], set()
+    if items and ok():                                            # one probe first: a spent key costs one request, not one per query
+        for c in _one(s, cc, items[0]):
+            if web.domain(c["root"]) not in seen: seen.add(web.domain(c["root"])); out.append(c)
+        items = [] if quota.exhausted() else items[1:]
     with ThreadPoolExecutor(workers) as ex:
         for i in range(0, len(items), workers):
             if not ok(): break

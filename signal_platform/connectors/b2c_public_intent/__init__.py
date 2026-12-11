@@ -5,7 +5,8 @@ databases, and never extracts or guesses a consumer's private email or phone. Pu
 import collections, datetime as dt, logging, time
 from concurrent.futures import ThreadPoolExecutor
 from signal_platform.adapters import b2b_http as http
-from signal_platform.connectors.b2c_public_intent import classify, dates, engines, platforms, profile, queries, reddit, serper, signal
+from signal_platform.adapters import search_quota as quota
+from signal_platform.connectors.b2c_public_intent import classify, dates, engines, news, platforms, profile, queries, reddit, serper, signal
 from signal_platform.connectors.b2c_public_intent.profile import NAME
 
 log = logging.getLogger("signal.b2c")
@@ -18,15 +19,18 @@ def _age(p, now):
 def _collect(s, prof, cc, rnd, ok, workers, sink):
     items, posts = queries.build(prof, rnd, 36), []
     for tbs in serper.TIERS:                             # freshest first: past 30 days, then past 12 months
-        if not ok(): break
+        if not ok() or not items: break
+        posts += serper.search(s, items[0][0], cc, tbs)  # one probe first: a spent key costs one request, not one per query
+        if quota.exhausted(): break
         with ThreadPoolExecutor(workers) as ex:
-            for res in ex.map(lambda it: serper.search(s, it[0], cc, tbs) if ok() else [], items): posts += res
+            for res in ex.map(lambda it: serper.search(s, it[0], cc, tbs) if ok() else [], items[1:]): posts += res
         if sink: sink.stats["candidates"] = len(posts)
-    if not posts and ok():                               # Serper gave nothing (no key, quota spent, API error): same queries on public result pages
-        log.warning("b2c serper empty: public search fallback")
+    if not posts and ok():                               # Serper gave nothing (no key, quota spent, API error): Rs 0 direct public feeds
+        log.warning("b2c serper empty (%s): direct public feeds", "SERPER_QUOTA_EXHAUSTED" if quota.exhausted() else "no results")
         with ThreadPoolExecutor(min(workers, 4)) as ex:
             for res in ex.map(lambda it: engines.search_posts(s, it[0], cc) if ok() else [], items[:ENGINE_QUERIES]): posts += res
         if sink: sink.stats["candidates"] = len(posts)
+        if ok(): posts += news.collect(s, prof, ok)
     if ok(): posts += reddit.collect(s, prof, rnd, ok)
     best = {}
     for p in posts:                                      # one entry per thread: keep the one with a real date

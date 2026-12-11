@@ -9,6 +9,7 @@ export interface Overview {
   workspace: string | null; industry: string | null; active_campaigns: number; zero_credit_skips_30d: number;
   credits: { balance: number; reserved: number; available: number };
   quota: { daily_credit_cap: number; consumed_today: number; daily_lock_quota: number; max_concurrent_campaigns: number; tier: string };
+  search?: { serper: "OK" | "QUOTA_EXHAUSTED" | "NO_KEY" | "UNKNOWN" };
 }
 export interface Icp {
   target_buyer_segments?: string[]; target_keywords?: string[]; target_locations?: string[];
