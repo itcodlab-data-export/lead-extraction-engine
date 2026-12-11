@@ -15,8 +15,9 @@ REGISTRY = {  # name -> (pool, required env vars, signal category)
     "marketplaces": ("FAST", (), "Store_Listing"),
     "competitor_reviews": ("FAST", (), "Competitor_Complaint"),
     "b2b_business_discovery": ("FAST", (), "B2B_Discovery"),   # ₹0, no key: OpenStreetMap + public web + first-party contact pages
+    "b2c_public_intent": ("FAST", ("SERPER_API_KEY",), "B2C_Public_Intent"),   # public buyer-intent posts; no email/phone ever required
 }
-DEFAULT_ON = frozenset({"b2b_business_discovery"})              # enabled for a tenant until it explicitly turns it off
+DEFAULT_ON = frozenset({"b2b_business_discovery", "b2c_public_intent"})  # enabled for a tenant until it explicitly turns it off
 DISABLED = set(filter(None, os.environ.get("SIGNAL_DISABLED_CONNECTORS", "").split(",")))
 
 class SourceNotAllowed(PermissionError):

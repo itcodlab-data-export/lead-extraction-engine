@@ -78,3 +78,6 @@ Faiz: (1) add the approval line (see blocker 1) at the bottom of CHANGELOG.md on
 
 ## 2026-12-11 outreach intelligence, live runner, bulk extraction (PR #21)
 - Seller filter is maker-text based; discovery is parallel (14 workers) with page-2 Serper queries; leads save incrementally; migration 008 stores Outreach Intelligence per lead; Redis live progress + /campaigns Live Runner. Next: merge, Render deploy, Run 11.
+
+## 2026-12-12 b2c_public_intent connector (PR pending merge)
+- New legal, public buyer-intent discovery connector for B2C campaigns (Serper freshness-tiered search of Reddit/IREF/Quora/X/YouTube + public Reddit feeds; anti-broker/portal/off-geo/stale gate; HOT/WARM scoring). Zero email/phone ever required - only the public thread URL. Details: docs/signal/STATE.md.
