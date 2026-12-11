@@ -59,7 +59,8 @@ def to_item(sig, now=None):
             "signal_fingerprint": _h(sig.get("signal"), sig.get("source_url"), sig.get("evidence")),
             "signal_occurred_at": sig.get("occurred_at") or now, "company_name": sig.get("company"), "domain_hint": sig.get("domain_hint") or "",
             "country_code": COUNTRY.get(str(sig.get("country", "")).upper()), "signal": sig.get("signal"),
-            "people": list(sig.get("people") or []), "contact": sig.get("contact"), "outreach": sig.get("outreach")}
+            "people": list(sig.get("people") or []), "contact": sig.get("contact"), "outreach": sig.get("outreach"),
+            "quality": sig.get("quality")}
 
 def _contact_candidates(item):
     """b2b_business_discovery / b2c_public_intent items already carry a real public contact: build the candidate without legacy auditing.
@@ -71,7 +72,8 @@ def _contact_candidates(item):
     return [{"company_domain": dom, "company_name": item["company_name"], "full_name": None, "role_title": "Business contact",
              "email": c.get("email") or None, "phone": c.get("phone") or None, "profile_url": c.get("profile_url"), "origin_class": "PUBLIC_SIGNAL",
              "country_code": item["country_code"], "signal_fingerprint": item["signal_fingerprint"],
-             "signal_occurred_at": item["signal_occurred_at"], "industry_hint": item["signal"], "outreach": item.get("outreach")}]
+             "signal_occurred_at": item["signal_occurred_at"], "industry_hint": item["signal"], "outreach": item.get("outreach"),
+             "quality": item.get("quality")}]
 
 def enrich(item):
     """Legacy audit + stakeholders + email pattern -> list of PUBLIC_SIGNAL candidates (no SMTP probing)."""

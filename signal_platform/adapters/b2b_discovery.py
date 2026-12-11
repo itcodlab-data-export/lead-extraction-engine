@@ -4,7 +4,7 @@ enriched on its own website and kept only if b2b_intent.judge passes (buyer segm
 sources; nothing is invented. Pure orchestration: HTTP lives in b2b_http, parsing in b2b_osm / b2b_web."""
 import logging, re, time
 from concurrent.futures import ThreadPoolExecutor
-from signal_platform.adapters import b2b_outreach as outreach, b2b_geo as geo, b2b_http as http, b2b_intent as intent, b2b_news as news, b2b_osm as osm, b2b_search as search, b2b_serper as serper, b2b_web as web
+from signal_platform.adapters import b2b_outreach as outreach, b2b_geo as geo, b2b_http as http, b2b_intent as intent, b2b_news as news, b2b_osm as osm, b2b_search as search, b2b_serper as serper, b2b_web as web, lead_quality as lq
 
 NAME = "b2b_business_discovery"
 log = logging.getLogger("signal.b2b")
@@ -60,10 +60,11 @@ def _one(s, c, cc, icp, ok, seen, feed):
     if feed: feed.stats["contacts"] += 1
     name = (got["name"] or re.split(r"\s[|\-–:]\s", got["title"])[0]).strip()
     r = None if not name or web.LISTY.search(got["title"]) else intent.judge(icp, cc, c, got)
-    if not r:
+    q = lq.b2b(r.get("seg_pts", 0), r.get("tr_pts", 0), r["email"], r["phone"], got.get("website")) if r else None
+    if not q:
         if feed: feed.stats["filtered_out"] += 1
         return None
-    return _signal(name, c, got, r)
+    return {**_signal(name, c, got, r), "quality": q}
 
 def _judge(icp, cc, cands, s, ok, seen, cap, workers, feed=None):
     out, st = [], {"roots": len(cands), "contact": 0}

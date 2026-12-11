@@ -2,7 +2,7 @@
 outreach payload) or the rejection code: portal | stale | offgeo | seller | no_intent | low_score. Seller / broker / portal posts are hard-rejected."""
 import datetime as dt, re
 from urllib.parse import urlsplit
-from signal_platform.adapters import b2b_geo as geo
+from signal_platform.adapters import b2b_geo as geo, lead_quality as lq
 from signal_platform.connectors.b2c_public_intent import dates, lexicon as lx, outreach as ou, platforms, score as sc
 
 def _other_city(prof, t):
@@ -29,7 +29,8 @@ def judge(prof, post, now=None):
     if any(host == d or host.endswith("." + d) for d in lx.PUBLISHERS) and not lx.BUYER_ASK.search(t): return "seller", None   # promo video / page post
     if not ask or not sc.words(t, prof["core"]): return "no_intent", None
     fit, budget, asset = sc.fit(prof, t, places)
-    total = sc.freshness(age) + fit + sc.stage(t)
+    fresh, stg = sc.freshness(age), sc.stage(t)
+    total = fresh + fit + stg
     tier = sc.tier(total)
     if not tier: return "low_score", None
     why = ou.reason(prof, t, budget)
@@ -39,5 +40,5 @@ def judge(prof, post, now=None):
             "post_date": date.date().isoformat() if date else None, "freshness_badge": sc.badge(age), "date_confidence": "post" if date else "tier",
             "source_url": url, "signal_reason_type": why, "matched_terms": ou.terms(prof, t, places, budget, asset), "evidence_snippet": cut,
             **ou.build(prof, t, why, budget, places, asset), "occurred_at": date or now - dt.timedelta(days=age),
-            "canon": platforms.canon(url), "title": title[:140]}
+            "canon": platforms.canon(url), "title": title[:140], "quality": lq.b2c(fit, fresh, stg)}
     return "ok", lead

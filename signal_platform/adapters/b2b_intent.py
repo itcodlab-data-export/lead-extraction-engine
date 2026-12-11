@@ -51,4 +51,5 @@ def judge(icp, cc, cand, got):
     tr_pts, typ, snip, _ = trigger(text)
     if not (seg_pts and tr_pts): return None
     score = seg_pts + tr_pts + 20 + (20 if email else 12)
-    return {"type": typ, "snippet": snip, "score": score, "segment": seg, "phone": phone, "email": email, "icp": icp, "text": text} if score >= THRESHOLD else None
+    return {"type": typ, "snippet": snip, "score": score, "segment": seg, "phone": phone, "email": email, "icp": icp, "text": text,
+            "seg_pts": seg_pts, "tr_pts": tr_pts} if score >= THRESHOLD else None

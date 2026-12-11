@@ -1,4 +1,4 @@
-"""Exports (CSV / Excel / Sheets sync) and the tenant blocklist (SIG-19, SIG-20)."""
+"""Exports (CSV / Excel / Sheets sync), the tenant blocklist (SIG-19, SIG-20) and suppressed domains (M18)."""
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import Response
 from signal_platform.api import deps, schemas
@@ -54,3 +54,28 @@ def unblock(bid: int, p=Depends(deps.ADMINS), c=Depends(deps.conn)):
         n = t.execute("DELETE FROM tenant_blocklist WHERE id = %s", (bid,)).rowcount
     if not n: raise HTTPException(404, "not found")
     return {"deleted": bid}
+
+# ---- M18: suppressed domains (tenant-marked junk; discovery skips them, settlement rejects them as SUPPRESSED_DOMAIN) ----
+DOMAIN_RE = __import__("re").compile(r"^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$")
+
+@router.get("/suppressions")
+def suppressions(p=Depends(deps.ANY_ROLE), c=Depends(deps.conn)):
+    with session.tenant_tx(c, p.tenant_id, p.role) as t:
+        return t.execute("SELECT id, domain, reason, created_at FROM suppressed_domains ORDER BY created_at DESC, id DESC").fetchall()
+
+@router.post("/suppressions", status_code=201)
+def suppress(body: schemas.SuppressionCreate, p=Depends(deps.ADMINS), c=Depends(deps.conn)):
+    d = hmac_keys.norm_domain(body.domain)
+    if not d or "." not in d or not DOMAIN_RE.match(d): raise HTTPException(422, "domain is not a valid domain")
+    with session.tenant_tx(c, p.tenant_id, p.role) as t:
+        row = t.execute("""INSERT INTO suppressed_domains (tenant_id, domain, reason) VALUES (%s, %s, %s)
+                           ON CONFLICT (tenant_id, domain) DO UPDATE SET reason = EXCLUDED.reason RETURNING id, domain, reason, created_at""",
+                        (p.tenant_id, d, body.reason)).fetchone()
+    return row
+
+@router.delete("/suppressions/{sid}")
+def unsuppress(sid: int, p=Depends(deps.ADMINS), c=Depends(deps.conn)):
+    with session.tenant_tx(c, p.tenant_id, p.role) as t:
+        n = t.execute("DELETE FROM suppressed_domains WHERE id = %s", (sid,)).rowcount
+    if not n: raise HTTPException(404, "not found")
+    return {"deleted": sid}

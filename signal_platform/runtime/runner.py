@@ -113,6 +113,8 @@ def run_campaign(conn, tid, cid, token, worker_id="w1", redis=None):
                "target": min(int(i.get("target_lead_count") or hold["reserved_amount"]), hold["reserved_amount"])}
         any_ok, trk = False, progress.Tracker(redis, tid, cid, ctx["target"])
         trk.update("Discovering Queries", "Building intent queries", force=True)
+        with session.tenant_tx(conn, tid, "SYSTEM") as c:   # M18: tenant-marked junk domains are never crawled again
+            junk = {r["domain"] for r in c.execute("SELECT domain FROM suppressed_domains").fetchall()}
         for name in (row["recipe"] or {}).get("connectors", []):
             if ctx["accepted"] >= ctx["target"] or time.time() > ctx["deadline"]: break
             try:
@@ -120,7 +122,7 @@ def run_campaign(conn, tid, cid, token, worker_id="w1", redis=None):
             except reg.SourceNotAllowed:
                 _run_row(conn, tid, cid, name, "BLOCKED_SOURCE", "NOT_ALLOWED", _run_row(conn, tid, cid, name, None)); continue
             rid = _run_row(conn, tid, cid, name, None)
-            res_, rej, rnd, dry, skip = {"err": None}, 0, 0, 0, set()
+            res_, rej, rnd, dry, skip = {"err": None}, 0, 0, 0, set(junk)
             while True:                              # keep discovering (fresh queries each round) until the target is met: no stoppage
                 before = ctx["accepted"]
                 if rnd: trk.update("Discovering Queries", f"Round {rnd + 1}: {ctx['target'] - ctx['accepted']} leads still needed", force=True)
