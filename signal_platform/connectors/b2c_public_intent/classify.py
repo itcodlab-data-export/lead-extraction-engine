@@ -13,7 +13,7 @@ def judge(prof, post, now=None):
     now = now or dt.datetime.now(dates.UTC)
     url, host = post["url"], platforms.host(post["url"])
     if any(host == d or host.endswith("." + d) for d in lx.PORTALS): return "portal", None
-    title, snip = ou.clean(post.get("title")), ou.clean(post.get("snippet"))
+    title, snip = ou.redact(ou.clean(post.get("title"))), ou.redact(ou.clean(post.get("snippet")))
     t = f"{title}. {snip}".lower()
     date, cap = post.get("date"), post.get("cap_days")
     age = dates.age_days(date, now) if date else (cap * 0.6 if cap else 400.0)

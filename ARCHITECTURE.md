@@ -63,3 +63,4 @@ GOOGLE_SA_JSON (Service Account JSON, Sheets scope), SHEET_ID, SEC_CONTACT, TELE
 - 2026-12-12 signal_platform/adapters/b2b_identity.py (B2B identity gate: buyer segment must describe the company itself; intermediaries rejected).
 - 2026-12-12 signal_platform/connectors/b2c_public_intent/engines.py (keyless public result-page fallback for b2c_public_intent when Serper returns nothing).
 - 2026-12-12 Signal: `adapters/search_quota.py` (process-local paid-search cool-down) + `runtime/search_status.py` (Redis key `sig:search:serper`, 24h TTL) feed `GET /v1/overview.search`; b2c feeds `reddit.py` (JSON then RSS) and `news.py` (Google News India RSS).
+- 2026-12-12 Signal: `signal_platform/adapters/b2b_news.py` (Google News India RSS -> trigger headlines -> company -> first-party domain), used by b2b_discovery when paid search gives nothing; provider label from `search_quota.provider()`.

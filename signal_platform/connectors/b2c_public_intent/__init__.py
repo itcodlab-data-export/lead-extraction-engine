@@ -25,6 +25,7 @@ def _collect(s, prof, cc, rnd, ok, workers, sink):
         with ThreadPoolExecutor(workers) as ex:
             for res in ex.map(lambda it: serper.search(s, it[0], cc, tbs) if ok() else [], items[1:]): posts += res
         if sink: sink.stats["candidates"] = len(posts)
+    if sink: sink.stats["provider"] = "serper" if posts else "direct_free_feeds"
     if not posts and ok():                               # Serper gave nothing (no key, quota spent, API error): Rs 0 direct public feeds
         log.warning("b2c serper empty (%s): direct public feeds", "SERPER_QUOTA_EXHAUSTED" if quota.exhausted() else "no results")
         with ThreadPoolExecutor(min(workers, 4)) as ex:
