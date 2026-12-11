@@ -90,3 +90,6 @@
 - 2026-12-11 PR #20: b2b_filter.py directory/competitor/role-mailbox filters after Run 9 review.
 - 2026-12-11 PR #21: seller filter by maker text, bulk parallel discovery, incremental save, migration 008 outreach intelligence, Redis live progress (/v1/runs), /campaigns Live Runner.
 - Runner now loops discovery rounds (fresh queries each round, crawled domains remembered) until the lead target is met or the 25-minute run budget ends, so a 100-lead campaign does not stop after one 180s pass.
+
+## 2026-12-11 mobile overflow fix (apps/web)
+- Audit of /login, /, /campaigns, /leads, /integrations, /insights, /settings at 1440x900 and 375x812 on production: 0 Signal console errors, 0 pulsing dots, desktop no horizontal scroll. Mobile: / scrollWidth 587 and /insights 415 vs 360-375 viewport. Cause: CSS grid items default to min-width:auto, so a Card grew to the min-content width of a truncated campaign name (CompactStatusRow) and the CurvedArcMeter node row. Fix: Card base class adds min-w-0. Injecting the same rule on production removed the overflow on both routes (227px -> 0, 55px -> 0); other routes unchanged at 0.

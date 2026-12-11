@@ -39,3 +39,4 @@ Campaign runner built (`feat/signal-campaign-runner`, signal_platform/runtime on
 - Test fixtures for PR #19 built from parts so the PII guard passes (no behaviour change).
 - 2026-12-11 PR #20: b2b_filter.py directory/competitor/role-mailbox filters after Run 9 review.
 - 2026-12-11 PR #21: seller filter by maker text, bulk parallel discovery, incremental save, migration 008 outreach intelligence, Redis live progress (/v1/runs), /campaigns Live Runner.
+- 2026-12-11 mobile overflow fix: Card min-w-0 so grid cards on / and /insights fit a 375px screen (audit: desktop 7/7 clean, mobile only those two failed). Needs owner merge + Vercel deploy.
