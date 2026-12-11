@@ -97,3 +97,6 @@ APPROVED-BY-FAIZ: 2026-11-26 PR4 protected files ok
 
 ## 2026-12-11 Signal mobile overflow fix
 - Mobile audit (375x812) found / and /insights wider than the screen: grid items kept min-width auto, so long campaign names and the arc meter pushed cards wider. Card now carries min-w-0 (apps/web only, one class). Details: docs/signal/CHANGELOG.md.
+
+## 2026-12-12 Signal B2B identity gate
+- Run 14 review found portals, brokers, tender/job boards, agencies, media, franchise directories and government bodies among saved B2B leads. New signal_platform/adapters/b2b_identity.py: the buyer segment must describe the company itself and intermediaries are rejected from their own wording (no site lists). Details: docs/signal/CHANGELOG.md.

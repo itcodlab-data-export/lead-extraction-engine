@@ -45,3 +45,4 @@ Campaign runner built (`feat/signal-campaign-runner`, signal_platform/runtime on
 - Tests: tests/signal/test_sig_m12_b2c_public_intent.py, all mocked HTTP. Signal 195/195, legacy 58/58, static guard clean.
 - Next: owner merge, SERPER_API_KEY in Render env (name only), Render deploy, then run the Nagpur Residential Plots - ₹25L campaign (100 target, b2c_public_intent only) and audit every saved lead.
 - 2026-12-11 mobile overflow fix: Card min-w-0 so grid cards on / and /insights fit a 375px screen (audit: desktop 7/7 clean, mobile only those two failed). Needs owner merge + Vercel deploy.
+- 2026-12-12 B2B identity gate (fix/signal-b2b-identity-gate): segment must describe the company itself; intermediary kinds rejected. Needs owner merge + Render deploy, then a fresh B2B toys run and the Nagpur ₹25L plots run (b2c_public_intent already live and enabled).

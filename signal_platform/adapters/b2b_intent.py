@@ -2,7 +2,7 @@
 buyer-segment fit (the BUYER's own words, never the seller's product word), concrete buying-trigger evidence, hard target-country proof
 and an actionable first-party contact; total score must reach THRESHOLD. Trigger patterns are generic buying signals, not site lists."""
 import re
-from signal_platform.adapters import b2b_filter as filt, b2b_geo as geo, b2b_web as web
+from signal_platform.adapters import b2b_filter as filt, b2b_geo as geo, b2b_identity as ident, b2b_web as web
 
 THRESHOLD = 65
 TRIGGERS = (
@@ -44,6 +44,8 @@ def judge(icp, cc, cand, got):
     email = got["email"] if filt.mailbox_ok(got.get("email", ""), d) else ""
     if not (email or phone): return None
     if filt.is_directory(text, d, name) or filt.is_seller(icp, d, name, text): return None
+    own = (got.get("title", ""), name, d, got.get("text", ""), got.get("body", ""))
+    if ident.intermediary(*own) or not ident.fit(icp, *own): return None    # the segment must describe the company itself
     if not geo.proof(cc, d, text, phone): return None
     seg_pts, seg = segment_fit(icp, text)
     tr_pts, typ, snip, _ = trigger(text)
