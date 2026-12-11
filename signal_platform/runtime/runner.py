@@ -4,9 +4,9 @@ per connector: run legacy source (SSRF-pinned) -> ICP filter -> enrich (public s
 an item with no real contact is rejected at 0 credits."""
 import os, queue, threading, time
 from signal_platform.db import session, state_machine as sm, credits, journal, settle
-from signal_platform.runtime import leases, icp, reaper, progress
+from signal_platform.runtime import leases, icp, reaper, progress, search_status
 from signal_platform.security import source_registry as reg
-from signal_platform.adapters import legacy_sources as ls, b2b_discovery
+from signal_platform.adapters import legacy_sources as ls, b2b_discovery, search_quota as quota
 
 MAX_SEC = int(os.environ.get("SIGNAL_RUN_MAX_SEC", "1500"))
 CONNECTOR_SEC = int(os.environ.get("SIGNAL_CONNECTOR_SEC", "120"))
@@ -131,6 +131,9 @@ def run_campaign(conn, tid, cid, token, worker_id="w1", redis=None):
                 dry = 0 if ctx["accepted"] > before else dry + 1
                 rnd += 1
                 if name not in ls.ICP_CONNECTORS or ctx["accepted"] >= ctx["target"] or time.time() > ctx["deadline"] or dry >= 3 or rnd >= MAX_ROUNDS: break
+            if name in ls.ICP_CONNECTORS:            # paid-search state for the UI badge; the run itself already switched to free feeds
+                search_status.mark(redis, quota.state() if os.environ.get("SERPER_API_KEY", "").strip() else "NO_KEY")
+                if quota.exhausted(): trk.event("Paid search quota spent: using free public feeds")
             err = res_["err"]
             _run_row(conn, tid, cid, name, "FAILED" if err else "DONE", err, rid); any_ok = any_ok or not err
         end = _finish(conn, tid, cid, token, ctx["hold"], ctx["accepted"], ctx["target"], any_ok)

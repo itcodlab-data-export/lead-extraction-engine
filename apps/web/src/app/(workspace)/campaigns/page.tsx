@@ -13,6 +13,7 @@ import { StatusPill } from "@/components/ui/status-pill";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { Stat } from "@/components/ui/stat";
 import { GlassEmptyState } from "@/components/ui/glass-empty-state";
+import { SearchStatusBadge } from "@/components/ui/search-status-badge";
 import { CampaignBuilder } from "./builder";
 import { CampaignDetail } from "./detail";
 import { LiveRunner } from "./live-runner";
@@ -38,6 +39,7 @@ export default function CampaignsPage() {
       <PageHeader title="Campaigns" subtitle="Live telemetry for every signal run"
         actions={canEdit ? <Button onClick={() => setOpen(true)}>New campaign</Button> : undefined} />
       <ErrorNote error={list.error} />
+      <SearchStatusBadge ov={ov.data} />
       <Card className="mb-5">
         <CardContent className="grid grid-cols-2 gap-6 pt-6 sm:grid-cols-4">
           <Stat label="Total" value={fmtNum(rows.length)} />

@@ -1,5 +1,5 @@
 """Keyless fallback for public buyer posts when Serper returns nothing (no key, quota spent, or an API error): the same first-person
-queries go to public search result pages (Bing RSS, then DuckDuckGo HTML). Only the result's own title, snippet and URL are kept; nothing is
+queries go to DuckDuckGo's public HTML result page (Bing RSS was dropped: it ignores the query and the site: scope). Only the result's own title, snippet and URL are kept; nothing is
 fetched from the result URL itself, no login is used, and every URL must pass the SSRF guard. A post date is kept only when the result snippet shows one;
 the RSS pubDate is the index time, so it is ignored."""
 import re
@@ -12,15 +12,14 @@ from signal_platform.connectors.b2c_public_intent import dates, guard, outreach 
 LEAD_DATE = re.compile(r"^\s*((?:\d+\s+\w+\s+ago)|(?:[A-Z][a-z]{2,8}\.? \d{1,2}, \d{4}))\s*[—·\-]\s*")
 
 def urls(q, cc):
-    e = quote_plus(q)
-    b, k = geo.bing_params(cc), geo.ddg_kl(cc)
-    return (("rss", f"https://www.bing.com/search?q={e}&format=rss" + (f"&{b}" if b else "")),
-            ("html", f"https://html.duckduckgo.com/html/?q={e}" + (f"&kl={k}" if k else "")))
+    k = geo.ddg_kl(cc)
+    return (("html", f"https://html.duckduckgo.com/html/?q={quote_plus(q)}" + (f"&kl={k}" if k else "")),)
 
 def _post(url, title, snippet, date=None):
     return {"url": url, "title": ou.clean(title), "snippet": ou.clean(snippet)[:600], "date": date, "cap_days": None, "handle": platforms.handle(url)}
 
 def parse_rss(txt):
+    """Generic RSS result feed -> posts (kept for feeds that honour the query; pubDate is ignored as it is the index time)."""
     head = (txt or "")[:4000]
     if "<rss" not in head or "<!DOCTYPE" in head.upper() or "<!ENTITY" in (txt or "").upper(): return []
     try:

@@ -34,20 +34,27 @@ def _read(r):
         if n >= MAX_BYTES: break
     return b"".join(buf).decode(r.encoding or "utf-8", "replace")
 
-def request(s, method, url, **kw):
-    """Returns response text ('' on any failure, blocked address, or non-200)."""
-    if not _safe(url): return ""
+def request_status(s, method, url, **kw):
+    """(status, text): status 0 when nothing was sent (blocked address, past the deadline) or the request failed; text is read for every answer
+    (capped), so callers can tell a quota / credit error from an empty result. Never raises."""
+    if not _safe(url): return 0, ""
     dl = getattr(s, "deadline", 0.0)
-    if dl and time.time() >= dl: return ""
+    if dl and time.time() >= dl: return 0, ""
     time.sleep(POLITE_SEC)
     to = min(kw.pop("timeout", TIMEOUT), max(1.0, dl - time.time()) if dl else TIMEOUT)
     try:
         r = s.request(method, url, timeout=to, allow_redirects=True, stream=True, **kw)
         if r.status_code != 200: log.warning("http %s from %s", r.status_code, urlsplit(url).hostname)
-        return _read(r) if r.status_code == 200 else ""
+        return r.status_code, _read(r)
     except Exception as e:
         log.warning("http error %s from %s", type(e).__name__, urlsplit(url).hostname)
-        return ""
+        return 0, ""
+
+def request(s, method, url, **kw):
+    """Returns response text ('' on any failure, blocked address, or non-200)."""
+    code, txt = request_status(s, method, url, **kw)
+    return txt if code == 200 else ""
 
 def get_text(s, url, **kw): return request(s, "GET", url, **kw)
 def post_text(s, url, **kw): return request(s, "POST", url, **kw)
+def post_status(s, url, **kw): return request_status(s, "POST", url, **kw)

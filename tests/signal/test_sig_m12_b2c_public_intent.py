@@ -136,7 +136,7 @@ def fake_http(monkeypatch, month=MONTH, year=YEAR):
     monkeypatch.setattr(http, "POLITE_SEC", 0)
     monkeypatch.setattr(http, "RESOLVER", lambda h, p, *a: [(2, 1, 6, "", ("93.184.216.34", p))])
     fake = Serper(month, year); calls = []
-    monkeypatch.setattr(http, "post_text", fake)
+    monkeypatch.setattr(http, "post_status", lambda s, url, **kw: (200, fake(s, url, **kw)))
     monkeypatch.setattr(http, "get_text", lambda s, url, **kw: (calls.append(url), "")[1])
     return fake, calls
 
