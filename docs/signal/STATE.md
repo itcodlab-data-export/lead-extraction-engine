@@ -39,3 +39,8 @@ Campaign runner built (`feat/signal-campaign-runner`, signal_platform/runtime on
 - Test fixtures for PR #19 built from parts so the PII guard passes (no behaviour change).
 - 2026-12-11 PR #20: b2b_filter.py directory/competitor/role-mailbox filters after Run 9 review.
 - 2026-12-11 PR #21: seller filter by maker text, bulk parallel discovery, incremental save, migration 008 outreach intelligence, Redis live progress (/v1/runs), /campaigns Live Runner.
+
+## 2026-12-12 b2c_public_intent (PR pending merge)
+- New connector `b2c_public_intent` for legal, public, self-published B2C buyer-intent discovery (Serper freshness-tiered search of Reddit/IREF/Quora/X/YouTube + public Reddit feeds; anti-broker/portal/off-geo/stale classifier; HOT/WARM scoring; outreach intelligence with platform/public_handle/freshness). Zero email/phone ever required for these leads - only the public thread URL. `ICP_CONNECTORS` generalised so incremental save + live progress + multi-round discovery apply to it like `b2b_business_discovery`. `/v1/leads` + CSV/XLSX export gained 4 columns (platform, public_handle, post_date, freshness_badge). Campaign Builder clears required-contact-fields for B2C; Lead sheet shows platform/handle/freshness and "Copy Reply Hook" for public leads.
+- Tests: tests/signal/test_sig_m12_b2c_public_intent.py, all mocked HTTP. Signal 195/195, legacy 58/58, static guard clean.
+- Next: owner merge, SERPER_API_KEY in Render env (name only), Render deploy, then run the Nagpur Residential Plots - ₹25L campaign (100 target, b2c_public_intent only) and audit every saved lead.

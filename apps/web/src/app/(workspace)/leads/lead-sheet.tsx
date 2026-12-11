@@ -18,17 +18,19 @@ const ORIGIN: Record<string, "blue" | "amber" | "neutral"> = { PUBLIC_SIGNAL: "b
 
 function Intel({ l }: { l: Lead }) {
   if (!l.signal_reason_type) return null;
-  const copy = async () => { try { await navigator.clipboard.writeText(l.outreach_hook ?? ""); toast.success("Outreach hook copied"); } catch { toast.error("Copy failed"); } };
+  const isPublic = !!l.platform;
+  const copy = async () => { try { await navigator.clipboard.writeText(l.outreach_hook ?? ""); toast.success(isPublic ? "Reply hook copied" : "Outreach hook copied"); } catch { toast.error("Copy failed"); } };
   return (
     <section data-testid="outreach-intel" className="space-y-3 rounded-[12px] border border-hairline bg-white/70 p-4 backdrop-blur-sm">
       <div className="text-[13px] font-semibold text-ink">Outreach Intelligence — Why This Lead</div>
+      {l.platform ? <Row k="Platform" v={<span className="flex items-center gap-2"><Badge tone="outline">{l.platform}</Badge>{l.public_handle ?? "Public Thread Author"}{l.freshness_badge ? <Badge tone="blue">{l.freshness_badge}</Badge> : null}</span>} /> : null}
       <Row k="Signal reason" v={<Badge tone="blue">{l.signal_reason_type}</Badge>} />
       <div><div className="text-[12px] text-ink-3">Pain / Achievement</div><p className="text-[14px] text-ink">{l.pain_or_achievement}</p></div>
       <div><div className="text-[12px] text-ink-3">Evidence</div><p className="text-[13px] italic text-ink-2">{l.evidence_snippet}</p></div>
       <div className="flex flex-wrap gap-1">{l.matched_terms.map((t) => <Badge key={t} tone="outline">{t}</Badge>)}</div>
       {l.source_url ? <a href={l.source_url} target="_blank" rel="noopener noreferrer" className="block break-all text-[13px] text-primary hover:underline">{l.source_url}</a> : null}
       <div className="rounded-[10px] bg-canvas p-3 text-[13px] text-ink"><div className="mb-1 text-[12px] text-ink-3">Outreach hook</div>{l.outreach_hook}</div>
-      <Button size="sm" variant="secondary" onClick={copy}><Copy size={14} strokeWidth={1.5} /> Copy Outreach Hook</Button>
+      <Button size="sm" variant="secondary" onClick={copy}><Copy size={14} strokeWidth={1.5} /> {isPublic ? "Copy Reply Hook" : "Copy Outreach Hook"}</Button>
     </section>
   );
 }

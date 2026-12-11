@@ -45,7 +45,9 @@ export function CampaignBuilder({ open, onOpenChange, connectors, industry, onCr
             <div><Label>Industry cluster</Label><div className="flex h-10 items-center rounded-[12px] border border-hairline bg-canvas px-3 text-[14px] text-ink-2">{industry?.replace(/_/g, " ") ?? "—"}</div></div>
             <div><Label htmlFor="credits">Credits to reserve</Label><Input id="credits" type="number" min={1} className="num" value={f.credits} onChange={(e) => setF({ ...f, credits: Number(e.target.value) })} /></div>
           </div>
-          <div><Label>Audience</Label><Segmented ariaLabel="Campaign mode" value={f.mode} onChange={(v) => setF({ ...f, mode: v })} options={[{ value: "B2B", label: "B2B" }, { value: "B2C", label: "B2C" }]} /></div>
+          <div><Label>Audience</Label><Segmented ariaLabel="Campaign mode" value={f.mode} onChange={(v) => { setF({ ...f, mode: v }); if (v === "B2C") setIcp({ ...icp, wantEmail: false, wantPhone: false, wantWebsite: false }); }} options={[{ value: "B2B", label: "B2B" }, { value: "B2C", label: "B2C" }]} />
+            {f.mode === "B2C" ? <p className="mt-1 text-[12px] text-ink-3">Public buyer-intent threads carry no email or phone — outreach is a reply on the public post.</p> : null}
+          </div>
           <div className="grid gap-3 sm:grid-cols-3">
             <div><Label>Country</Label><Select ariaLabel="Country" value={f.country} onValueChange={(v) => setF({ ...f, country: v })} options={COUNTRIES} /></div>
             <div><Label htmlFor="st">State</Label><Input id="st" value={f.state} onChange={(e) => setF({ ...f, state: e.target.value })} placeholder="optional" /></div>

@@ -3,6 +3,9 @@ Every legacy HTTP request goes through the SSRF-pinned transport mounted on the 
 Output: Signal "items" -> candidates that feed settle.settle_accepted_item_atomic (7-gate routing, credits, locks)."""
 import datetime as dt, hashlib, os, sys, time
 from signal_platform.adapters import b2b_discovery
+from signal_platform.connectors import b2c_public_intent
+
+ICP_CONNECTORS = (b2b_discovery.NAME, b2c_public_intent.NAME)
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 if ROOT not in sys.path: sys.path.insert(0, ROOT)
@@ -26,10 +29,12 @@ def _registry():
     return reg
 
 def run_connector(name, budget_sec=120, icp=None, sink=None, rnd=0, skip=()):
-    """Run one legacy source (or the ICP-driven b2b_business_discovery) in isolation. Returns (signals, error_code or None). Never raises."""
-    if name == b2b_discovery.NAME:
+    """Run one legacy source (or an ICP-driven connector: b2b_business_discovery, b2c_public_intent) in isolation.
+    Returns (signals, error_code or None). Never raises."""
+    if name in ICP_CONNECTORS:
+        mod = b2b_discovery if name == b2b_discovery.NAME else b2c_public_intent
         try:
-            return b2b_discovery.fetch(icp or {}, time.time() + budget_sec, sink=sink, rnd=rnd, skip=skip), None
+            return mod.fetch(icp or {}, time.time() + budget_sec, sink=sink, rnd=rnd, skip=skip), None
         except Exception as e:
             return [], type(e).__name__
     if not _installed: install_ssrf_guard()
@@ -52,18 +57,19 @@ def to_item(sig, now=None):
     now = now or dt.datetime.now(dt.timezone.utc)
     return {"source_item_id": _h(sig.get("source_platform"), sig.get("source_url"), sig.get("company")),
             "signal_fingerprint": _h(sig.get("signal"), sig.get("source_url"), sig.get("evidence")),
-            "signal_occurred_at": now, "company_name": sig.get("company"), "domain_hint": sig.get("domain_hint") or "",
+            "signal_occurred_at": sig.get("occurred_at") or now, "company_name": sig.get("company"), "domain_hint": sig.get("domain_hint") or "",
             "country_code": COUNTRY.get(str(sig.get("country", "")).upper()), "signal": sig.get("signal"),
             "people": list(sig.get("people") or []), "contact": sig.get("contact"), "outreach": sig.get("outreach")}
 
 def _contact_candidates(item):
-    """b2b_business_discovery items already carry a real public contact: build the candidate without legacy auditing."""
+    """b2b_business_discovery / b2c_public_intent items already carry a real public contact: build the candidate without legacy auditing.
+    B2B: a company email or phone. B2C public intent: only the public thread URL (no email/phone is ever required or invented)."""
     from signal_platform.adapters import b2b_web
     c = item["contact"]
-    if not (c.get("email") or c.get("phone")): return []
+    if not (c.get("email") or c.get("phone") or c.get("profile_url")): return []
     dom = b2b_web.domain(c.get("website") or "") or (c["email"].split("@")[1] if c.get("email") else None)
     return [{"company_domain": dom, "company_name": item["company_name"], "full_name": None, "role_title": "Business contact",
-             "email": c.get("email") or None, "phone": c.get("phone") or None, "profile_url": None, "origin_class": "PUBLIC_SIGNAL",
+             "email": c.get("email") or None, "phone": c.get("phone") or None, "profile_url": c.get("profile_url"), "origin_class": "PUBLIC_SIGNAL",
              "country_code": item["country_code"], "signal_fingerprint": item["signal_fingerprint"],
              "signal_occurred_at": item["signal_occurred_at"], "industry_hint": item["signal"], "outreach": item.get("outreach")}]
 

@@ -30,6 +30,7 @@ export interface Lead {
   won_shield?: string | null;
   signal_reason_type: string | null; pain_or_achievement: string | null; matched_terms: string[]; evidence_snippet: string | null;
   source_url: string | null; outreach_hook: string | null;
+  platform: string | null; public_handle: string | null; post_date: string | null; freshness_badge: string | null;
 }
 export interface RunProgress {
   run_id?: string | null; live: boolean; state?: string; status?: string; progress_pct?: number; current_stage?: string; current_step_detail?: string;
