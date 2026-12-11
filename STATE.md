@@ -81,3 +81,6 @@ Faiz: (1) add the approval line (see blocker 1) at the bottom of CHANGELOG.md on
 
 ## 2026-12-12 b2c_public_intent connector (PR pending merge)
 - New legal, public buyer-intent discovery connector for B2C campaigns (Serper freshness-tiered search of Reddit/IREF/Quora/X/YouTube + public Reddit feeds; anti-broker/portal/off-geo/stale gate; HOT/WARM scoring). Zero email/phone ever required - only the public thread URL. Details: docs/signal/STATE.md.
+
+## 2026-12-11 mobile overflow fix (PR pending merge)
+- 7-route audit at 1440x900 and 375x812 (signed in, live): desktop 7/7 clean; on mobile / (587px) and /insights (415px) were wider than the screen because cards in the page grid grew to fit long text. Fix: Card gets min-w-0 (apps/web/src/components/ui/card.tsx). Live CSS check with the fix: 0 side-scroll on all routes. Run 14 done; 102 leads total. Next: Faiz merges, Vercel deploys, re-check / and /insights on a phone.
