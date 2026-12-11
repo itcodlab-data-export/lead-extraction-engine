@@ -1,15 +1,16 @@
 """`b2c_public_intent`: public buyer-intent listening for B2C campaigns (any niche / city). Finds people who PUBLICLY asked a buying question
 (forums, Q&A, social posts, public feeds), keeps only fresh, in-geo, real-buyer posts and returns one Signal per thread with outreach intelligence.
 Actionable channel = reply on the public thread or message the self-published public handle. It never logs in, never reads private groups or broker
-databases, and never extracts or guesses a consumer's private email or phone. Pure orchestration: wording in lexicon, scoring in score, I/O in serper / reddit."""
+databases, and never extracts or guesses a consumer's private email or phone. Pure orchestration: wording in lexicon, scoring in score, I/O in serper / engines / reddit."""
 import collections, datetime as dt, logging, time
 from concurrent.futures import ThreadPoolExecutor
 from signal_platform.adapters import b2b_http as http
-from signal_platform.connectors.b2c_public_intent import classify, dates, platforms, profile, queries, reddit, serper, signal
+from signal_platform.connectors.b2c_public_intent import classify, dates, engines, platforms, profile, queries, reddit, serper, signal
 from signal_platform.connectors.b2c_public_intent.profile import NAME
 
 log = logging.getLogger("signal.b2c")
 HARD = ("portal", "seller", "offgeo", "stale")          # rejected before the buyer-intent / score check
+ENGINE_QUERIES = 24                                     # polite cap on keyless public-search queries per round
 
 def _age(p, now):
     return dates.age_days(p["date"], now) if p.get("date") else (p["cap_days"] * 0.6 if p.get("cap_days") else 400.0)
@@ -20,6 +21,11 @@ def _collect(s, prof, cc, rnd, ok, workers, sink):
         if not ok(): break
         with ThreadPoolExecutor(workers) as ex:
             for res in ex.map(lambda it: serper.search(s, it[0], cc, tbs) if ok() else [], items): posts += res
+        if sink: sink.stats["candidates"] = len(posts)
+    if not posts and ok():                               # Serper gave nothing (no key, quota spent, API error): same queries on public result pages
+        log.warning("b2c serper empty: public search fallback")
+        with ThreadPoolExecutor(min(workers, 4)) as ex:
+            for res in ex.map(lambda it: engines.search_posts(s, it[0], cc) if ok() else [], items[:ENGINE_QUERIES]): posts += res
         if sink: sink.stats["candidates"] = len(posts)
     if ok(): posts += reddit.collect(s, prof, rnd, ok)
     best = {}
