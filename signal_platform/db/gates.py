@@ -1,5 +1,5 @@
 """Pre-lock gates 1-5 of the accepted-item settlement (SIG-39). Each returns a rejection code or None.
-Order: Origin -> Global suppression / erasure tombstone -> Tenant blocklist -> Geo & freshness -> Cross-industry velocity."""
+Order: Origin -> Global suppression / erasure tombstone -> Tenant blocklist -> Suppressed domain (M18) -> Geo & freshness -> Cross-industry velocity."""
 import datetime as dt
 from signal_platform.db import hmac_keys
 
@@ -33,6 +33,21 @@ def blocklist(c, tid, cand, ids):
                     (tid, vals.get("EMAIL"), vals.get("PHONE"), vals.get("PROFILE"))).fetchone()
     return "NOT_MY_BUYER" if nmb else None
 
+def suffixes(domain):
+    """a.b.example.in -> [a.b.example.in, b.example.in, example.in]: a suppressed parent domain also covers its subdomains."""
+    d = hmac_keys.norm_domain(domain)
+    if not d or "." not in d: return []
+    parts = d.split(".")
+    return [".".join(parts[i:]) for i in range(len(parts) - 1)]
+
+def suppressed_domain(c, tid, cand, ids):
+    """Tenant-marked junk domains (POST /v1/suppressions). Checks the company domain and the email's domain."""
+    email = dict(ids).get("EMAIL")
+    doms = sorted({s for d in (cand.get("company_domain"), email.split("@")[1] if email else None) for s in suffixes(d)})
+    if not doms: return None
+    hit = c.execute("SELECT 1 FROM suppressed_domains WHERE tenant_id = %s AND domain = ANY(%s) LIMIT 1", (tid, doms)).fetchone()
+    return "SUPPRESSED_DOMAIN" if hit else None
+
 def geo_freshness(camp, cand, now=None):
     for k in ("country_code", "state_slug", "city_slug"):
         if camp.get(k) and (cand.get(k) or "").strip() != camp[k]: return "GEO"
@@ -49,5 +64,5 @@ def velocity(c, tid, camp, ids):
     return None if r == "OK" else r
 
 def pre_lock(c, tid, camp, cand, ids):
-    return (origin(cand, ids) or suppression(c, tid, ids) or blocklist(c, tid, cand, ids)
+    return (origin(cand, ids) or suppression(c, tid, ids) or blocklist(c, tid, cand, ids) or suppressed_domain(c, tid, cand, ids)
             or geo_freshness(camp, cand) or velocity(c, tid, camp, ids))

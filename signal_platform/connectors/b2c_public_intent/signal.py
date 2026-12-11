@@ -18,4 +18,5 @@ def build(prof, lead, icp=None):
     return {"source_platform": NAME, "source_url": lead["source_url"], "company": f"{lead['platform']} public thread", "country": COUNTRY.get(prof["country"], ""),
             "people": [], "signal": f"{lead['tier']} {lead['signal_reason_type']} | {lead['title']} | {_icp_phrase(icp)}", "evidence": lead["source_url"],
             "domain_hint": platforms.host(lead["source_url"]), "contact": {"profile_url": lead["canon"]}, "occurred_at": lead["occurred_at"],
-            "intent_signal_type": lead["signal_reason_type"], "intent_score": lead["score"], "outreach": {k: lead[k] for k in KEYS}}
+            "intent_signal_type": lead["signal_reason_type"], "intent_score": lead["score"], "outreach": {k: lead[k] for k in KEYS},
+            "quality": lead.get("quality")}

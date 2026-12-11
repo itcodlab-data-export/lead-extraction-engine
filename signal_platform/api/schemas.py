@@ -45,6 +45,10 @@ class BlockCreate(Strict):
     kind: Literal["DOMAIN", "EMAIL", "PHONE"]
     value: str = Field(min_length=3, max_length=255)
 
+class SuppressionCreate(Strict):
+    domain: str = Field(min_length=3, max_length=255)
+    reason: str = Field(default="junk", min_length=1, max_length=120)
+
 class TenantCreate(Strict):
     name: str = Field(min_length=1, max_length=200)
     industry_slug: str = Field(pattern=r"^[a-z0-9_]+$")

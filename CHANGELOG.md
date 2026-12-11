@@ -104,3 +104,4 @@ APPROVED-BY-FAIZ: 2026-11-26 PR4 protected files ok
 - 2026-12-12 Signal b2c_public_intent: keyless public-search fallback when Serper returns nothing (quota spent / API error / no key). Details: docs/signal/CHANGELOG.md.
 - 2026-12-12 Signal: SERPER_QUOTA_EXHAUSTED failover, Reddit JSON + Google News RSS direct feeds, Bing RSS removed, /campaigns + /settings search badge.
 - 2026-12-12 Signal: Google News B2B trigger discovery, discovery provider recorded per run, Nagpur city kept in corridor lists, b2c post text phone/email redaction.
+- 2026-12-12 Signal: 3-part lead score (ICP fit / intent freshness / contactability), email verification status, re-discovery refresh, /v1/suppressions (migration 009).

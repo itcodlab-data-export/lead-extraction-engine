@@ -4,6 +4,8 @@ Any gate rejection = REJECTED at 0 credits / 0 locks. Any unexpected error rolls
 import datetime as dt
 from signal_platform.db import session, state_machine as sm, gates, hmac_keys, credits, journal
 
+QUALITY = ("email_verification_status", "icp_fit_score", "intent_freshness_score", "contactability_score", "lead_score", "lead_tier")
+
 class _Reject(Exception):
     def __init__(self, code): super().__init__(code); self.code = code
 
@@ -35,12 +37,24 @@ def _contact(c, tid, camp, cand, ids, company_id):
                        (email_norm = %s OR phone_e164 = %s OR profile_url = %s) ORDER BY created_at LIMIT 1""",
                     (tid, v.get("EMAIL"), v.get("PHONE"), v.get("PROFILE"))).fetchone()
     if row: return row["id"]
-    return c.execute("""INSERT INTO contacts (tenant_id, company_id, full_name, role_title, email_norm, phone_e164, profile_url, origin_class,
-                        industry_id, country_code, state_slug, city_slug, outreach) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb) RETURNING id""",
+    q = cand.get("quality") or {}
+    return c.execute(f"""INSERT INTO contacts (tenant_id, company_id, full_name, role_title, email_norm, phone_e164, profile_url, origin_class,
+                        industry_id, country_code, state_slug, city_slug, outreach, {', '.join(QUALITY)}, last_seen_at)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb, {', '.join(['%s'] * len(QUALITY))}, now()) RETURNING id""",
                      (tid, company_id, cand.get("full_name"), cand.get("role_title"), v.get("EMAIL"), v.get("PHONE"),
                       cand.get("profile_url") and v.get("PROFILE"), cand["origin_class"], camp["industry_id"],
                       cand.get("country_code"), cand.get("state_slug"), cand.get("city_slug"),
-                      _json(cand["outreach"]) if cand.get("outreach") else None)).fetchone()["id"]
+                      _json(cand["outreach"]) if cand.get("outreach") else None, *(q.get(k) for k in QUALITY))).fetchone()["id"]
+
+REFRESH = ("DUPLICATE_SIGNAL", "RESIGNAL_DISABLED", "STALE_SIGNAL", "RESIGNAL_TOO_SOON")
+
+def _refresh(c, tid, cand, ids):
+    """A lead this tenant already has was found again: update its evidence / score / last_seen_at in place (no new row, no credit)."""
+    v, q = dict(ids), cand.get("quality") or {}
+    sets = ["last_seen_at = now()", "outreach = COALESCE(%s::jsonb, outreach)"] + [f"{k} = COALESCE(%s, {k})" for k in QUALITY]
+    c.execute(f"""UPDATE contacts SET {', '.join(sets)} WHERE tenant_id = %s AND NOT is_erased AND
+                  (email_norm = %s OR phone_e164 = %s OR profile_url = %s)""",
+              (_json(cand["outreach"]) if cand.get("outreach") else None, *(q.get(k) for k in QUALITY), tid, v.get("EMAIL"), v.get("PHONE"), v.get("PROFILE")))
 
 def _resignal(c, tid, camp, contact_id, occurred, fingerprint):
     if c.execute("SELECT 1 FROM campaign_deliveries WHERE tenant_id = %s AND contact_id = %s AND signal_fingerprint = %s",
@@ -83,6 +97,7 @@ def settle_accepted_item_atomic(conn, tid, cid, token, hold_id, connector, item_
                     out = _claim_and_deliver(c, tid, camp, cid, hold_id, cand, ids)
             except _Reject as rj:
                 reason = rj.code
+            if reason in REFRESH: _refresh(c, tid, cand, ids)
         if reason:
             _finish(c, tid, cid, connector, item_id, cursor, "REJECTED", reason)
             journal.emit_event(c, tid, "item.rejected", {"connector": connector, "reason": reason, "credits": 0}, cid)

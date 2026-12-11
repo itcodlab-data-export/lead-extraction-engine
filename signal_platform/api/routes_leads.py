@@ -4,24 +4,31 @@ from signal_platform.api import deps, schemas
 from signal_platform.db import session, hmac_keys, journal, retention
 
 router = APIRouter(prefix="/v1/leads")
-SORTS = {"created_at": "ct.created_at", "name": "ct.full_name", "company": "co.name", "stage": "ct.crm_stage", "rating": "ct.rating_stars"}
+SORTS = {"created_at": "ct.created_at", "score": "ct.lead_score", "name": "ct.full_name", "company": "co.name", "stage": "ct.crm_stage", "rating": "ct.rating_stars"}
 SELECT = """SELECT ct.id, ct.full_name, ct.role_title, ct.email_norm AS email, ct.phone_e164 AS phone, ct.profile_url, ct.crm_stage,
                    ct.reaction_tag, ct.rating_stars, ct.not_my_buyer, ct.origin_class, ct.country_code, ct.contacted_at, ct.engaged_at,
-                   ct.created_at, ct.industry_id, ct.outreach, co.name AS company, co.root_domain AS domain, cl.name AS client
+                   ct.created_at, ct.industry_id, ct.outreach, co.name AS company, co.root_domain AS domain, cl.name AS client,
+                   ct.email_verification_status, ct.icp_fit_score, ct.intent_freshness_score, ct.contactability_score, ct.lead_score,
+                   ct.lead_tier, ct.last_seen_at, cd.campaign_mode AS mode
             FROM contacts ct LEFT JOIN companies co ON co.id = ct.company_id
-            LEFT JOIN LATERAL (SELECT cam.client_id, cam.id AS campaign_id FROM campaign_deliveries cd
+            LEFT JOIN LATERAL (SELECT cam.client_id, cam.id AS campaign_id, cam.campaign_mode FROM campaign_deliveries cd
                                 JOIN campaigns cam ON cam.id = cd.campaign_id
                                 WHERE cd.contact_id = ct.id ORDER BY cd.delivered_at DESC LIMIT 1) cd ON true
             LEFT JOIN clients cl ON cl.id = cd.client_id WHERE NOT ct.is_erased"""
 
 @router.get("")
 def list_(stage: str | None = None, client: str | None = None, q: str | None = Query(default=None, max_length=100),
+          mode: str | None = Query(default=None, pattern="^(B2B|B2C)$"), tier: str | None = Query(default=None, pattern="^(HOT|WARM)$"),
+          mx_verified: bool = False,
           sort: str = "created_at", order: str = "desc", page: int = Query(default=1, ge=1),
           size: int = Query(default=25, ge=1, le=200), p=Depends(deps.ANY_ROLE), c=Depends(deps.conn)):
     if sort not in SORTS or order not in ("asc", "desc"): raise HTTPException(422, "bad sort")
     where, args = "", []
     if stage: where += " AND ct.crm_stage = %s"; args.append(stage)
     if client: where += " AND cd.client_id = %s"; args.append(client)
+    if mode: where += " AND cd.campaign_mode = %s"; args.append(mode)
+    if tier: where += " AND ct.lead_tier = %s"; args.append(tier)
+    if mx_verified: where += " AND ct.email_verification_status = 'mx_verified'"
     if q:
         where += " AND (ct.full_name ILIKE %s OR co.name ILIKE %s OR co.root_domain ILIKE %s OR ct.role_title ILIKE %s)"
         args += [f"%{q}%"] * 4
