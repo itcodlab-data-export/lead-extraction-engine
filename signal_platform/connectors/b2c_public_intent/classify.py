@@ -26,6 +26,7 @@ def judge(prof, post, now=None):
     ask = lx.ACTIVE.search(t) or lx.SEEKING.search(t)
     strong = lx.FIRST_PERSON.search(t) or lx.SEEKING.search(t)
     if seller >= 2 or (seller == 1 and not (ask and strong)): return "seller", None
+    if any(host == d or host.endswith("." + d) for d in lx.PUBLISHERS) and not lx.BUYER_ASK.search(t): return "seller", None   # promo video / page post
     if not ask or not sc.words(t, prof["core"]): return "no_intent", None
     fit, budget, asset = sc.fit(prof, t, places)
     total = sc.freshness(age) + fit + sc.stage(t)

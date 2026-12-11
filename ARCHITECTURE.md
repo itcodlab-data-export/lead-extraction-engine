@@ -60,3 +60,4 @@ GOOGLE_SA_JSON (Service Account JSON, Sheets scope), SHEET_ID, SEC_CONTACT, TELE
 - 2026-12-11 signal_platform/adapters: b2b_filter.py (directory, competitor and role-mailbox filters used by b2b_intent.judge).
 
 - 2026-12-11 signal_platform/adapters/b2b_outreach.py (Outreach Intelligence fields per lead), signal_platform/runtime/progress.py (Redis live run progress), signal_platform/api/routes_runs.py (progress endpoints).
+- 2026-12-12 signal_platform/adapters/b2b_identity.py (B2B identity gate: buyer segment must describe the company itself; intermediaries rejected).

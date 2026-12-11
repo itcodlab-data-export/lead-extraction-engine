@@ -84,3 +84,7 @@ Faiz: (1) add the approval line (see blocker 1) at the bottom of CHANGELOG.md on
 
 ## 2026-12-11 mobile overflow fix (PR pending merge)
 - 7-route audit at 1440x900 and 375x812 (signed in, live): desktop 7/7 clean; on mobile / (587px) and /insights (415px) were wider than the screen because cards in the page grid grew to fit long text. Fix: Card gets min-w-0 (apps/web/src/components/ui/card.tsx). Live CSS check with the fix: 0 side-scroll on all routes. Run 14 done; 102 leads total. Next: Faiz merges, Vercel deploys, re-check / and /insights on a phone.
+
+## 2026-12-12 Signal B2B identity gate (PR pending merge)
+- Run 14 leads were about half non-buyers (portals, brokers, tender/job boards, agencies, media, government). Fix: b2b_identity.py identity gate in b2b_intent.judge + tests (signal 209 passed locally). Next: Faiz merges, Render deploy, fresh B2B toys run, then the Nagpur plots B2C run.
+- 2026-12-12 Nagpur run 1 accepted 5 promoter ads and 0 real buyers; PR #24 also carries the b2c seller-ad fix. Re-run after deploy.
