@@ -9,14 +9,18 @@ QUALITY = ["email_verification_status", "icp_fit_score", "intent_freshness_score
 COLUMNS = ["contact_id", "full_name", "role_title", "company", "domain", "email", "phone", "profile_url", "crm_stage",
            "rating_stars", "origin_class", "country_code", "created_at", *OUT, *QUALITY]
 
-def rows(c, stage=None, limit=50000):
-    return c.execute("""SELECT ct.id AS contact_id, ct.full_name, ct.role_title, co.name AS company, co.root_domain AS domain,
-                               ct.email_norm AS email, ct.phone_e164 AS phone, ct.profile_url, ct.crm_stage, ct.rating_stars,
-                               ct.origin_class, ct.country_code, ct.created_at, ct.outreach, ct.email_verification_status, ct.icp_fit_score,
-                               ct.intent_freshness_score, ct.contactability_score, ct.lead_score, ct.lead_tier, ct.last_seen_at
-                        FROM contacts ct LEFT JOIN companies co ON co.id = ct.company_id
-                        WHERE NOT ct.is_erased AND (%s::text IS NULL OR ct.crm_stage = %s) ORDER BY ct.created_at LIMIT %s""",
-                     (stage, stage, limit)).fetchall()
+def rows(c, stage=None, limit=50000, where="", args=()):
+    """`where` / `args` come from routes_leads.Filters.sql() (aliases ct, co, cd), so the export matches the leads table."""
+    if stage: where, args = where + " AND ct.crm_stage = %s", [*args, stage]
+    return c.execute(f"""SELECT ct.id AS contact_id, ct.full_name, ct.role_title, co.name AS company, co.root_domain AS domain,
+                                ct.email_norm AS email, ct.phone_e164 AS phone, ct.profile_url, ct.crm_stage, ct.rating_stars,
+                                ct.origin_class, ct.country_code, ct.created_at, ct.outreach, ct.email_verification_status, ct.icp_fit_score,
+                                ct.intent_freshness_score, ct.contactability_score, ct.lead_score, ct.lead_tier, ct.last_seen_at
+                         FROM contacts ct LEFT JOIN companies co ON co.id = ct.company_id
+                         LEFT JOIN LATERAL (SELECT cam.client_id, cam.campaign_mode FROM campaign_deliveries d
+                                            JOIN campaigns cam ON cam.id = d.campaign_id
+                                            WHERE d.contact_id = ct.id ORDER BY d.delivered_at DESC LIMIT 1) cd ON true
+                         WHERE NOT ct.is_erased{where} ORDER BY ct.created_at, ct.id LIMIT %s""", [*args, limit]).fetchall()
 
 def _flat(r):
     o = r.get("outreach") or {}

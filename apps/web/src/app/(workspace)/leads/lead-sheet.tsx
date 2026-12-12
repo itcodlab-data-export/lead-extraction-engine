@@ -10,11 +10,43 @@ import { Select } from "@/components/ui/select";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { Stars } from "@/components/ui/stars";
 import { toast } from "@/components/ui/sonner";
-import { Copy } from "lucide-react";
+import { Ban, Copy } from "lucide-react";
+import { Progress } from "@/components/ui/progress";
 
 export const STAGES: Stage[] = ["New", "Contacted", "Qualified", "Won", "Lost"];
 const REACTIONS = ["interested", "call back", "not now", "wrong person"];
 const ORIGIN: Record<string, "blue" | "amber" | "neutral"> = { PUBLIC_SIGNAL: "blue", PRIVATE_PAID_AD: "amber", PRIVATE_UPLOAD: "neutral", PRIVATE_CRM: "neutral" };
+
+const VERIFY: Record<string, { label: string; tone: "green" | "blue" | "amber" }> = {
+  mx_verified: { label: "MX verified", tone: "green" }, phone_only: { label: "Phone only", tone: "amber" }, public_thread: { label: "Public thread", tone: "blue" },
+};
+
+export function TierBadge({ tier }: { tier?: string | null }) {
+  return tier ? <Badge tone={tier === "HOT" ? "red" : "amber"}>{tier === "HOT" ? "Hot" : "Warm"}</Badge> : null;
+}
+
+/** The transparent 3-part lead score: ICP fit (40) + intent freshness (30) + contactability (30). HOT >= 75, WARM 60-74. */
+function Quality({ l }: { l: Lead }) {
+  if (l.lead_score == null) return null;
+  const v = l.email_verification_status ? VERIFY[l.email_verification_status] : undefined;
+  const parts: [string, number | null | undefined, number][] = [["ICP fit", l.icp_fit_score, 40], ["Intent freshness", l.intent_freshness_score, 30], ["Contactability", l.contactability_score, 30]];
+  return (
+    <section data-testid="lead-quality" className="space-y-3 rounded-[12px] border border-hairline bg-surface p-4">
+      <div className="flex items-center justify-between gap-3">
+        <div className="text-[13px] font-semibold text-ink">Lead score</div>
+        <div className="flex items-center gap-2">{v ? <Badge tone={v.tone}>{v.label}</Badge> : null}<TierBadge tier={l.lead_tier} />
+          <span className="num text-[22px] font-semibold leading-none text-ink">{l.lead_score}</span><span className="num text-[12px] text-ink-3">/ 100</span></div>
+      </div>
+      {parts.map(([k, n, max]) => (
+        <div key={k}>
+          <div className="mb-1 flex justify-between text-[12px]"><span className="text-ink-2">{k}</span><span className="num text-ink">{n ?? 0} / {max}</span></div>
+          <Progress value={((n ?? 0) / max) * 100} label={k} />
+        </div>
+      ))}
+      {l.last_seen_at ? <div className="num text-[12px] text-ink-3">Last seen {fmtDate(l.last_seen_at)}</div> : null}
+    </section>
+  );
+}
 
 function Intel({ l }: { l: Lead }) {
   if (!l.signal_reason_type) return null;
@@ -68,6 +100,7 @@ function Body({ id, onClose, onChanged, isAdmin }: { id: string; onClose: () => 
           <div className="space-y-6">
             <div className="flex flex-wrap gap-2"><Badge tone={ORIGIN[l.origin_class] ?? "neutral"}>{l.origin_class.replace(/_/g, " ").toLowerCase()}</Badge>
               {l.not_my_buyer ? <Badge tone="red">not my buyer</Badge> : null}</div>
+            <Quality l={l} />
             <Intel l={l} />
             <div className="divide-y divide-hairline rounded-[12px] border border-hairline bg-surface px-4">
               <Row k="Role" v={l.role_title} /><Row k="Company" v={l.company} /><Row k="Domain" v={l.domain} />
@@ -89,6 +122,10 @@ function Body({ id, onClose, onChanged, isAdmin }: { id: string; onClose: () => 
             </div>
             <div className="flex flex-wrap gap-2 border-t border-hairline pt-4">
               <Button variant="secondary" size="sm" disabled={l.not_my_buyer} onClick={async () => { await api.notMyBuyer(l.id); setL(await api.lead(l.id)); onChanged(); }}>Not my buyer</Button>
+              {isAdmin && l.domain ? <Button variant="secondary" size="sm" onClick={async () => {
+                try { await api.suppress(l.domain!, "junk"); toast.success(`${l.domain} suppressed. Future runs skip it.`); }
+                catch { toast.error("Could not suppress domain"); }
+              }}><Ban size={14} strokeWidth={1.5} /> Suppress Domain</Button> : null}
               {isAdmin ? <Button variant="danger" size="sm" onClick={() => setConfirm(true)}>Erase personal data</Button> : null}
             </div>
           </div>
