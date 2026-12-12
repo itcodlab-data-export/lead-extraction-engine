@@ -51,3 +51,4 @@ Campaign runner built (`feat/signal-campaign-runner`, signal_platform/runtime on
 - 2026-12-12: paid search can be spent without breaking runs: quota state is logged, shown as a badge on /campaigns and /settings, and discovery continues on Rs 0 public feeds (Reddit JSON, Google News India RSS, DuckDuckGo HTML).
 - 2026-12-12: discovery works without paid search for B2B too (OSM + Google News trigger companies + DuckDuckGo); every run records which provider it used. Nagpur corridor geo-lock fixed.
 - 2026-12-12 Slice 2 lead quality + suppression: migration 009, lead_quality.py, settle refresh path, SUPPRESSED_DOMAIN gate, /v1/suppressions, leads filters. Signal 240 passed, legacy 58. Needs: merge, apply 009 on Neon, Render deploy.
+- 2026-12-12 Slice 3 run reliability: per-host circuit breaker, 11 drop-reason counters (progress doc, /v1/runs, campaign.finished), heartbeat key + stalled flag, fixed 500 body. No migration. Signal 247 passed, legacy 58.

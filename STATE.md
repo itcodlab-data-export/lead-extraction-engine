@@ -92,3 +92,4 @@ Faiz: (1) add the approval line (see blocker 1) at the bottom of CHANGELOG.md on
 - 2026-12-12 Signal: Serper quota failover + Rs 0 direct public feeds for b2c_public_intent (see docs/signal/CHANGELOG.md).
 - 2026-12-12 Signal: Rs 0 B2B news-trigger discovery, discovery_provider_used per run, Nagpur corridor geo-lock fix (see docs/signal/CHANGELOG.md).
 - 2026-12-12 Signal: lead quality score + email verification status on every lead, re-discovered leads refresh in place, tenant domain suppressions (migration 009).
+- 2026-12-12 Signal: run reliability (circuit breaker, drop-reason counters, heartbeat/stalled flag, safe 500 body).

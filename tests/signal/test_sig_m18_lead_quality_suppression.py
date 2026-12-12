@@ -35,7 +35,7 @@ def test_discovery_drops_low_scores_and_carries_quality(monkeypatch):
     monkeypatch.setattr(bd.web, "contacts", lambda s, root: {"email": "", "phone": "+919000000001", "name": "Acme Play", "title": "Acme Play",
                                                              "website": root, "text": "", "body": ""})
     judged = {"https://low.example.in": {"seg_pts": 15, "tr_pts": 20}, "https://ok.example.in": {"seg_pts": 20, "tr_pts": 25}}
-    def judge(icp, cc, c, got):
+    def judge(icp, cc, c, got, why=None):
         p = judged[c["root"]]
         return {"type": "launch", "snippet": "opened a new branch", "score": 70, "segment": "Preschools", "phone": got["phone"], "email": "",
                 "icp": icp, "text": "x", **p}
