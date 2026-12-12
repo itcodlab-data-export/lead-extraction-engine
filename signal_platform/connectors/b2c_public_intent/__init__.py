@@ -18,23 +18,23 @@ DROP_MAP = {"portal": "broker_spam", "seller": "broker_spam", "offgeo": "off_geo
 def _age(p, now):
     return dates.age_days(p["date"], now) if p.get("date") else (p["cap_days"] * 0.6 if p.get("cap_days") else 400.0)
 
-def _collect(s, prof, cc, rnd, ok, workers, sink):
-    items, posts = queries.build(prof, rnd, 36), []
-    for tbs in serper.TIERS:                             # freshest first: past 30 days, then past 12 months
+def _collect(s, prof, cc, rnd, ok, workers, sink, allow=()):
+    items, posts, use = queries.build(prof, rnd, 36), [], (lambda p: not allow or p in allow)   # allow: wave plan providers
+    for tbs in (serper.TIERS if use("serper") else ()):                             # freshest first: past 30 days, then past 12 months
         if not ok() or not items: break
         posts += serper.search(s, items[0][0], cc, tbs)  # one probe first: a spent key costs one request, not one per query
         if quota.exhausted(): break
         with ThreadPoolExecutor(workers) as ex:
             for res in ex.map(lambda it: serper.search(s, it[0], cc, tbs) if ok() else [], items[1:]): posts += res
         if sink: sink.stats["candidates"] = len(posts)
-    if sink: sink.stats["provider"] = "serper" if posts else "direct_free_feeds"
-    if not posts and ok():                               # Serper gave nothing (no key, quota spent, API error): Rs 0 direct public feeds
+    if sink: sink.stats["provider"] = "serper" if posts else ("direct_free_feeds" if use("ddg") or use("news_rss") else "reddit")
+    if not posts and ok() and (use("ddg") or use("news_rss")):                               # Serper gave nothing (no key, quota spent, API error): Rs 0 direct public feeds
         log.warning("b2c serper empty (%s): direct public feeds", "SERPER_QUOTA_EXHAUSTED" if quota.exhausted() else "no results")
         with ThreadPoolExecutor(min(workers, 4)) as ex:
-            for res in ex.map(lambda it: engines.search_posts(s, it[0], cc) if ok() else [], items[:ENGINE_QUERIES]): posts += res
+            for res in ex.map(lambda it: engines.search_posts(s, it[0], cc) if ok() and use("ddg") else [], items[:ENGINE_QUERIES]): posts += res
         if sink: sink.stats["candidates"] = len(posts)
-        if ok(): posts += news.collect(s, prof, ok)
-    if ok(): posts += reddit.collect(s, prof, rnd, ok)
+        if ok() and use("news_rss"): posts += news.collect(s, prof, ok)
+    if ok() and use("reddit"): posts += reddit.collect(s, prof, rnd, ok)
     best = {}
     for p in posts:                                      # one entry per thread: keep the one with a real date
         k = platforms.canon(p["url"])
@@ -51,7 +51,7 @@ def fetch(icp, deadline, s=None, workers=10, sink=None, rnd=0, skip=()):
     try:
         if not serper.key(): log.warning("SERPER_API_KEY_MISSING: b2c_public_intent uses public feeds only")
         if sink: sink.stats["stage"] = "Filtering Geo & Directories"
-        posts = sorted(_collect(s, prof, prof["country"], rnd, ok, workers, sink), key=lambda p: _age(p, now))
+        posts = sorted(_collect(s, prof, prof["country"], rnd, ok, workers, sink, set(icp.get("_providers") or ())), key=lambda p: _age(p, now))
         if sink: sink.stats.update(candidates=len(posts), stage="Scoring Intent & Saving")
         for p in posts:
             if not ok() or len(sigs) >= cap: break

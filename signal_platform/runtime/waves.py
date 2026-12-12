@@ -1,0 +1,74 @@
+"""Multi-wave campaign runs (Slice W1). A campaign asks for a target (25 / 50 / 100 / 200 leads) and runs up to 4 waves:
+1 precision (exact brief), 2 expansion (wider query window + nearby localities), 3 secondary Rs 0 providers (news / OSM / public
+forums), 4 sweep (every provider, widest window). Each wave is a series of bounded bursts (45-60 s each); after every burst the
+run writes a checkpoint (Neon row + tiny Redis mirror with counters only, zero PII) so a restarted worker resumes the same wave.
+The run stops with exactly one reason: target_reached, supply_exhausted or budget_cap."""
+import json, os, time
+
+NAMES = ("precision", "expansion", "secondary", "sweep")
+STOP = ("target_reached", "supply_exhausted", "budget_cap")
+TARGETS = (25, 50, 100, 200)
+SEEN_CAP = 3000                                   # per-connector cursor kept for resume (oldest dropped first)
+MIRROR_TTL = 6 * 3600
+
+def _clamp(v, lo, hi, default):
+    try: return max(lo, min(hi, int(v)))
+    except (TypeError, ValueError): return default
+
+BURST_SEC = _clamp(os.environ.get("SIGNAL_WAVE_BURST_SEC"), 45, 60, 55)
+BURSTS = _clamp(os.environ.get("SIGNAL_WAVE_BURSTS"), 1, 6, 3)
+
+def total(max_waves):
+    """Waves this campaign may use: 1..4, default 4."""
+    return _clamp(max_waves, 1, len(NAMES), len(NAMES)) if max_waves not in (None, "") else len(NAMES)
+
+def rnd(wave_idx, burst):
+    """Discovery window for a burst: every (wave, burst) pair asks fresh queries; later waves start further out."""
+    return wave_idx * BURSTS + burst
+
+def stop_reason(accepted, target, deadline_hit):
+    if accepted >= target: return "target_reached"
+    return "budget_cap" if deadline_hit else "supply_exhausted"
+
+def fresh(total_waves):
+    return {"current_wave": 1, "total_waves": total_waves, "cursor_state": {"connector": 0, "burst": 0, "seen": {}},
+            "provider_state": {}, "accepted_count": 0, "drop_reasons": {}, "stop_reason": None}
+
+def remember(cp, name, seen):
+    cp["cursor_state"].setdefault("seen", {})[name] = sorted(seen)[-SEEN_CAP:] if not isinstance(seen, list) else seen[-SEEN_CAP:]
+
+def seen_for(cp, name):
+    return set((cp.get("cursor_state") or {}).get("seen", {}).get(name) or ())
+
+def _mkey(tid, cid): return f"sig:wave:{tid}:{cid}"
+
+def mirror(redis, tid, cid, cp):
+    """Counters only (no cursor, no hosts): wave x of y, accepted, stop reason."""
+    if redis is None: return
+    doc = {k: cp.get(k) for k in ("current_wave", "total_waves", "accepted_count", "stop_reason")}
+    try: redis.set(_mkey(tid, cid), json.dumps(doc), ex=MIRROR_TTL)
+    except Exception: pass
+
+def load(c, cid):
+    """Checkpoint row for this campaign (inside a tenant transaction) or None."""
+    r = c.execute("""SELECT current_wave, total_waves, cursor_state, provider_state, accepted_count, drop_reasons, stop_reason
+                     FROM campaign_wave_checkpoints WHERE campaign_id = %s""", (cid,)).fetchone()
+    return dict(r) if r else None
+
+def save(c, tid, cid, cp):
+    """Upsert the checkpoint (inside a tenant transaction). Idempotent."""
+    c.execute("""INSERT INTO campaign_wave_checkpoints (tenant_id, campaign_id, current_wave, total_waves, cursor_state, provider_state,
+                                                       accepted_count, drop_reasons, stop_reason, updated_at)
+                 VALUES (%s, %s, %s, %s, %s::jsonb, %s::jsonb, %s, %s::jsonb, %s, now())
+                 ON CONFLICT (tenant_id, campaign_id) DO UPDATE SET current_wave = EXCLUDED.current_wave, total_waves = EXCLUDED.total_waves,
+                   cursor_state = EXCLUDED.cursor_state, provider_state = EXCLUDED.provider_state, accepted_count = EXCLUDED.accepted_count,
+                   drop_reasons = EXCLUDED.drop_reasons, stop_reason = EXCLUDED.stop_reason, updated_at = now()""",
+              (tid, cid, cp["current_wave"], cp["total_waves"], json.dumps(cp["cursor_state"]), json.dumps(cp["provider_state"]),
+               int(cp["accepted_count"]), json.dumps(cp["drop_reasons"]), cp.get("stop_reason")))
+
+def note_provider(cp, name, provider, accepted_delta, seconds):
+    """Per-provider counters for the UI badge and the final report."""
+    if not provider: return
+    st = cp["provider_state"].setdefault(provider, {"bursts": 0, "accepted": 0, "seconds": 0})
+    st["bursts"] += 1; st["accepted"] += int(accepted_delta); st["seconds"] += int(seconds)
+    st["last_connector"] = name; st["at"] = int(time.time())

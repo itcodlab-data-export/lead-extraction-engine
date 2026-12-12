@@ -23,6 +23,11 @@ def _doc(t, redis, tid, cid):
         done = row["state"] in ("SUCCEEDED", "PARTIAL_SUCCESS")
         doc = {**QUEUED, "funnel": f, "drop_reasons": drops, "status": row["state"], "run_id": str(cid), "current_stage": "Completed" if done else "Failed" if row["state"] == "FAILED" else "Queued",
                "progress_pct": 100 if done else 0}
+    cp = t.execute("SELECT current_wave, total_waves, accepted_count, stop_reason FROM campaign_wave_checkpoints WHERE campaign_id = %s",
+                   (cid,)).fetchone()
+    if cp:                                       # wave x of y + why it stopped (counters only)
+        doc = {**doc, "wave": doc.get("wave") or {"current": cp["current_wave"], "total": cp["total_waves"]},
+               "stop_reason": doc.get("stop_reason") or cp["stop_reason"]}
     live = row["state"] in LIVE
     beat = progress.alive(redis, tid, cid) if row["state"] == "RUNNING" else None
     return {"drop_reasons": dict.fromkeys(progress.DROPS, 0), **doc, "state": row["state"], "live": live, "stalled": beat is False}

@@ -1,9 +1,9 @@
 """Auth token, overview/credits, industries, connector permissions."""
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException
 from signal_platform.api import deps, schemas
 from signal_platform.db import session
 from signal_platform.runtime import search_status
-from signal_platform.security import jwt_auth, source_registry
+from signal_platform.security import jwt_auth, runner_token, source_registry
 
 router = APIRouter(prefix="/v1")
 SKIP_REASONS = ["INDUSTRY_LOCKED", "COMPANY_LOCKED", "DUPLICATE_SIGNAL", "RESIGNAL_TOO_SOON"]
@@ -19,6 +19,18 @@ def token(body: schemas.TokenRequest, c=Depends(deps.conn)):
         raise HTTPException(401, "invalid credentials")
     return {"access_token": jwt_auth.issue(u["id"], body.tenant_id, u["role"]), "token_type": "bearer", "role": u["role"],
             "expires_in": jwt_auth.session_minutes() * 60}
+
+@router.post("/auth/runner")
+def runner_auth(x_signal_runner_token: str | None = Header(default=None), c=Depends(deps.conn)):
+    """Headless runner: X-Signal-Runner-Token -> 60-minute JWT for the one configured tenant. Same 401 for every failure."""
+    cfg = runner_token.config()
+    if cfg is None or not runner_token.matches(x_signal_runner_token): raise HTTPException(401, "invalid runner token")
+    tid, login = cfg
+    with session.tenant_tx(c, tid, "SYSTEM") as t:
+        u = t.execute("SELECT id, role FROM users WHERE login = %s", (login,)).fetchone()
+    if not u: raise HTTPException(401, "invalid runner token")
+    return {"access_token": jwt_auth.issue(u["id"], tid, u["role"], ttl_minutes=runner_token.TTL_MIN, kind="runner"),
+            "token_type": "bearer", "role": u["role"], "tenant_id": tid, "expires_in": runner_token.TTL_MIN * 60}
 
 @router.post("/auth/refresh")
 def refresh(cred=Depends(deps._bearer), p=Depends(deps.ANY_ROLE)):

@@ -3,6 +3,7 @@ import json
 from fastapi import APIRouter, Depends, Header, HTTPException
 from signal_platform.api import deps, schemas, preflight
 from signal_platform.db import session, credits, state_machine as sm, idempotency, journal
+from signal_platform.runtime import campaign_planner
 
 router = APIRouter(prefix="/v1/campaigns")
 COLS = """id, name, state, fencing_token, campaign_mode, country_code, state_slug, city_slug, max_signal_age_days, exclusivity_days,
@@ -26,6 +27,14 @@ def _counts(t, cid):
                             count(*) FILTER (WHERE status = 'DLQ') AS dlq FROM source_items WHERE campaign_id = %s""", (cid,)).fetchone()
     return dict(r)
 
+MODE = {"B2B": "b2b", "B2C": "b2c_public_intent", "HYBRID": "hybrid"}   # HYBRID is stored as B2B; each B2C lead settles as B2C
+
+@router.post("/plan")
+def plan(body: schemas.PlanRequest, p=Depends(deps.ANY_ROLE)):
+    """Preview the wave plan for a brief (deterministic, no network, no credits)."""
+    out = campaign_planner.plan(body.model_dump(), MODE[body.campaign_mode], None, body.max_waves, body.target_lead_count)
+    return {**out, "blocklists": {**out["blocklists"], "portals": len(out["blocklists"]["portals"])}}
+
 @router.post("", status_code=201)
 def create(body: schemas.CampaignCreate, p=Depends(deps.ADMINS), c=Depends(deps.conn),
            idem_key: str | None = Header(default=None, alias="Idempotency-Key")):
@@ -36,11 +45,12 @@ def create(body: schemas.CampaignCreate, p=Depends(deps.ADMINS), c=Depends(deps.
         client_id = _resolve_client(t, p.tenant_id, body)
         icp = {"target_buyer_segments": body.target_buyer_segments, "target_keywords": body.target_keywords,
                "target_locations": body.target_locations, "target_lead_count": body.target_lead_count,
-               "required_contact_fields": body.required_contact_fields, "client_offering": body.client_offering}
+               "required_contact_fields": body.required_contact_fields, "client_offering": body.client_offering,
+               "mode": MODE[body.campaign_mode], "max_waves": body.max_waves, "competitors": body.competitors}
         cid = t.execute("""INSERT INTO campaigns (tenant_id, name, industry_id, campaign_mode, country_code, state_slug, city_slug,
                            max_signal_age_days, exclusivity_days, allow_resignal, recipe, client_id, icp)
                            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s::jsonb) RETURNING id""",
-                        (p.tenant_id, body.name, ind, body.campaign_mode, body.country_code, body.state_slug, body.city_slug,
+                        (p.tenant_id, body.name, ind, "B2C" if body.campaign_mode == "B2C" else "B2B", body.country_code, body.state_slug, body.city_slug,
                          body.max_signal_age_days, body.exclusivity_days, body.allow_resignal,
                          json.dumps({"connectors": body.connectors}), client_id, json.dumps(icp))).fetchone()["id"]
         tok = sm.transition(t, cid, 0, "CREATED", "VALIDATING")

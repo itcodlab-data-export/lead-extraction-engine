@@ -69,9 +69,10 @@ def _resignal(c, tid, camp, contact_id, occurred, fingerprint):
 
 def _claim_and_deliver(c, tid, camp, cid, hold_id, cand, ids):
     company_id, dom = _company(c, tid, cand)
-    comp_h = hmac_keys.lock_hmac("DOMAIN", dom) if dom and camp["campaign_mode"] == "B2B" else None
+    mode = "B2C" if cand.get("lead_mode") == "B2C" else camp["campaign_mode"]   # hybrid run: a public-intent lead locks as B2C
+    comp_h = hmac_keys.lock_hmac("DOMAIN", dom) if dom and mode == "B2B" else None
     r = c.execute("SELECT claim_industry_lead_locks(%s, %s::smallint, %s, %s, %s, %s, %s) AS r",
-                  (tid, camp["industry_id"], hmac_keys.lock_hmacs(ids), comp_h, camp["campaign_mode"], camp["exclusivity_days"],
+                  (tid, camp["industry_id"], hmac_keys.lock_hmacs(ids), comp_h, mode, camp["exclusivity_days"],
                    camp["b2b_company_lock_days"])).fetchone()["r"]
     if r != "OK": raise _Reject(r)
     contact_id = _contact(c, tid, camp, cand, ids, company_id)

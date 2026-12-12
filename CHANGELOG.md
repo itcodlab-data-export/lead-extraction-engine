@@ -108,3 +108,4 @@ APPROVED-BY-FAIZ: 2026-11-26 PR4 protected files ok
 - 2026-12-12 Signal: per-host circuit breaker, 11 drop-reason counters per run, worker heartbeat + stalled flag, fixed internal-error body.
 - 2026-12-12 Signal: leads filter bar + filtered CSV export, lead score breakdown + Suppress Domain in the drawer, run provider + drop reasons on campaigns, lead-quality and drop-reason insights.
 - 2026-12-13 Signal long dashboard session (30 days, all tabs); see docs/signal/CHANGELOG.md.
+- 2026-12-13 Signal multi-wave campaigns + headless runner (migration 010); see docs/signal/CHANGELOG.md.

@@ -17,7 +17,7 @@ def rows(c, stage=None, limit=50000, where="", args=()):
                                 ct.origin_class, ct.country_code, ct.created_at, ct.outreach, ct.email_verification_status, ct.icp_fit_score,
                                 ct.intent_freshness_score, ct.contactability_score, ct.lead_score, ct.lead_tier, ct.last_seen_at
                          FROM contacts ct LEFT JOIN companies co ON co.id = ct.company_id
-                         LEFT JOIN LATERAL (SELECT cam.client_id, cam.campaign_mode FROM campaign_deliveries d
+                         LEFT JOIN LATERAL (SELECT cam.client_id, cam.id AS campaign_id, cam.campaign_mode FROM campaign_deliveries d
                                             JOIN campaigns cam ON cam.id = d.campaign_id
                                             WHERE d.contact_id = ct.id ORDER BY d.delivered_at DESC LIMIT 1) cd ON true
                          WHERE NOT ct.is_erased{where} ORDER BY ct.created_at, ct.id LIMIT %s""", [*args, limit]).fetchall()

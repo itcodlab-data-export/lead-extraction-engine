@@ -14,7 +14,9 @@ class CampaignCreate(Strict):
     name: str = Field(min_length=1, max_length=200)
     connectors: list[str] = Field(min_length=1, max_length=20)
     credits: int = Field(ge=1, le=100000)
-    campaign_mode: Literal["B2B", "B2C"] = "B2B"
+    campaign_mode: Literal["B2B", "B2C", "HYBRID"] = "B2B"
+    max_waves: int = Field(default=4, ge=1, le=4)
+    competitors: list[str] = Field(default_factory=list, max_length=20)
     country_code: str | None = Field(default=None, pattern=r"^[A-Z]{2}$")
     state_slug: str | None = Field(default=None, max_length=80)
     city_slug: str | None = Field(default=None, max_length=80)
@@ -29,6 +31,16 @@ class CampaignCreate(Strict):
     target_locations: list[str] = Field(default_factory=list, max_length=30)
     target_lead_count: int | None = Field(default=None, ge=1, le=100000)
     required_contact_fields: list[Literal["email", "phone", "website"]] = Field(default_factory=list, max_length=3)
+
+class PlanRequest(Strict):
+    campaign_mode: Literal["B2B", "B2C", "HYBRID"] = "B2B"
+    client_offering: str | None = Field(default=None, max_length=500)
+    target_buyer_segments: list[str] = Field(default_factory=list, max_length=20)
+    target_keywords: list[str] = Field(default_factory=list, max_length=30)
+    target_locations: list[str] = Field(default_factory=list, max_length=30)
+    competitors: list[str] = Field(default_factory=list, max_length=20)
+    target_lead_count: Literal[25, 50, 100, 200] = 25
+    max_waves: int = Field(default=4, ge=1, le=4)
 
 class ClientCreate(Strict):
     name: str = Field(min_length=1, max_length=200)
