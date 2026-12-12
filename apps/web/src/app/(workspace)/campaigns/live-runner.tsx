@@ -10,7 +10,10 @@ const LIVE = new Set(["CREATED", "QUEUED", "VALIDATING", "RESERVED", "RUNNING", 
 const POLL_MS = 3500;
 const TILES: [keyof NonNullable<RunProgress["funnel"]>, string][] = [["candidates_found", "Candidates"], ["sites_crawled", "Crawled"], ["contacts_found", "Contacts"], ["leads_accepted", "Accepted"], ["leads_rejected", "Rejected"]];
 
-const PROVIDER: Record<string, string> = { serper: "Serper search", direct_free_feeds: "Free feeds (₹0)" };
+const PROVIDER: Record<string, string> = { serper: "Serper search", direct_free_feeds: "Free feeds (₹0)", ddg: "DuckDuckGo", brave: "Brave",
+  tavily: "Tavily", news_rss: "Google News", reddit: "Reddit", reddit_comments: "Reddit comments", youtube: "YouTube comments", osm: "OpenStreetMap" };
+const STOP: Record<string, string> = { target_reached: "Target reached", supply_exhausted: "No more matching leads found", budget_cap: "Time budget used" };
+const MODE_LABEL: Record<string, string> = { B2B: "B2B", B2C: "B2C", HYBRID: "Hybrid" };
 const provider = (v?: string | null) => (v ? PROVIDER[v.toLowerCase()] ?? v.replace(/_/g, " ") : null);
 
 function mmss(s: number) { return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; }
@@ -41,6 +44,9 @@ export function LiveRunner({ run, onFinished }: { run: Campaign | undefined; onF
   const drops = Object.entries(p?.drop_reasons ?? {}).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
   const dropMax = Math.max(1, ...drops.map(([, n]) => n));
   const via = provider(p?.discovery_provider_used);
+  const provs = Object.entries(p?.providers ?? {}).filter(([, v]) => v.posts > 0 || v.fails > 0);
+  const target = p?.target ?? run.icp?.target_lead_count ?? null;
+  const mode = run.icp?.mode === "hybrid" ? "HYBRID" : run.campaign_mode;
   return (
     <aside data-testid="live-runner" aria-label="Live run" className="glass-card min-w-0 space-y-4 p-5 lg:sticky lg:top-4 lg:self-start">
       <div className="flex items-start justify-between gap-3">
@@ -48,13 +54,23 @@ export function LiveRunner({ run, onFinished }: { run: Campaign | undefined; onF
         <StatusPill state={p?.state ?? run.state} />
       </div>
       <div className="flex flex-wrap items-center gap-1.5">
-        <Badge tone="outline">{run.campaign_mode}</Badge>
-        {via ? <Badge tone="blue" data-testid="provider-badge">{via}</Badge> : null}
+        <Badge tone="outline">{MODE_LABEL[mode] ?? mode}</Badge>
+        {provs.length ? provs.map(([k, v]) => (
+          <Badge key={k} tone={v.posts > 0 ? "blue" : "amber"} data-testid="provider-badge" title={v.posts > 0 ? `${v.posts} results` : `Unavailable (${v.last ?? "timeout"}), moved to the next source`}>
+            {provider(k)}{v.posts > 0 ? "" : " · off"}
+          </Badge>
+        )) : via ? <Badge tone="blue" data-testid="provider-badge">{via}</Badge> : null}
         {p?.stalled ? <Badge tone="amber">No worker heartbeat</Badge> : null}
       </div>
       <div>
         <div className="num mb-2 text-[34px] font-semibold leading-none tracking-[-0.02em] text-ink" data-testid="live-pct">{pct}%</div>
         <Progress value={pct} label="Run progress" />
+        {p?.wave ? (
+          <div className="num mt-2 text-[13px] font-medium text-ink" data-testid="wave-line">
+            Wave {p.wave.current}/{p.wave.total} · {fmtNum(f?.leads_accepted ?? 0)}{target ? ` / ${fmtNum(target)}` : ""} leads
+          </div>
+        ) : null}
+        {!live && p?.stop_reason ? <div className="text-[12px] text-ink-2" data-testid="stop-reason">{STOP[p.stop_reason] ?? p.stop_reason}</div> : null}
         <div className="mt-2 text-[13px] font-medium text-ink">{p?.current_stage ?? "Queued"}</div>
         <div className="text-[12px] text-ink-2">{p?.current_step_detail || "Waiting for a worker"}</div>
       </div>

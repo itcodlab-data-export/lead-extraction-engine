@@ -139,6 +139,7 @@ def run_campaign(conn, tid, cid, token, worker_id="w1", redis=None):
         any_ok, trk = False, progress.Tracker(redis, tid, cid, ctx["target"])
         for k, v in (cp.get("drop_reasons") or {}).items(): trk.drop(k, v)
         trk.s["wave"] = {"current": cp["current_wave"], "total": cp["total_waves"], "name": waves.NAMES[cp["current_wave"] - 1]}
+        trk.s["target"], trk.s["providers"] = ctx["target"], waves.provider_badges(cp)
         trk.update("Discovering Queries", "Building intent queries", force=True)
         with session.tenant_tx(conn, tid, "SYSTEM") as c:   # M18: tenant-marked junk domains are never crawled again
             junk = {r["domain"] for r in c.execute("SELECT domain FROM suppressed_domains").fetchall()}
@@ -178,7 +179,7 @@ def run_campaign(conn, tid, cid, token, worker_id="w1", redis=None):
                     errs[name] = res_["err"]; any_ok = any_ok or not res_["err"]
                     provider = res_.get("provider") or (quota.provider() if name in ls.ICP_CONNECTORS else name)
                     waves.note_provider(cp, name, provider, ctx["accepted"] - before, time.time() - t0); last[name] = res_.get("provider")
-                    waves.note_waterfall(cp, res_.pop("waterfall", None))
+                    waves.note_waterfall(cp, res_.pop("waterfall", None)); trk.s["providers"] = waves.provider_badges(cp)
                     if name in ls.ICP_CONNECTORS:
                         trk.s["discovery_provider_used"] = res_.get("provider") or quota.provider(); trk.update(force=True)
                     cp["cursor_state"].update(connector=ci, burst=b + 1); waves.remember(cp, name, skip - junk)

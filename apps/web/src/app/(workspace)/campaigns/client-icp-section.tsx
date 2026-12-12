@@ -4,6 +4,7 @@ import { type Client } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
+import { Segmented } from "@/components/ui/segmented";
 import { Select } from "@/components/ui/select";
 import { TagInput } from "@/components/ui/tag-input";
 
@@ -12,6 +13,8 @@ export interface IcpForm {
   segments: string[]; keywords: string[]; locations: string[]; leadCount: number;
   wantEmail: boolean; wantPhone: boolean; wantWebsite: boolean;
 }
+const TARGETS = ["25", "50", "100", "200"] as const;
+type TargetValue = (typeof TARGETS)[number];
 export const emptyIcp = (): IcpForm => ({ clientId: "", clientName: "", clientOffering: "", segments: [], keywords: [],
   locations: [], leadCount: 100, wantEmail: true, wantPhone: false, wantWebsite: true });
 
@@ -53,7 +56,10 @@ export function ClientIcpSection({ clients, f, setF }: { clients: Client[]; f: I
       <div><Label>Search keywords</Label><TagInput value={f.keywords} onChange={(v) => setF({ ...f, keywords: v })} placeholder="e.g. play-zone equipment" /></div>
       <div className="grid gap-3 sm:grid-cols-2">
         <div><Label>Target locations</Label><TagInput value={f.locations} onChange={(v) => setF({ ...f, locations: v })} placeholder="City, State or Country" /></div>
-        <div><Label htmlFor="lc">Target leads</Label><Input id="lc" type="number" min={1} className="num" value={f.leadCount} onChange={(e) => setF({ ...f, leadCount: Number(e.target.value) })} /></div>
+        <div><Label>Target leads</Label>
+          <Segmented ariaLabel="Target leads" value={String(f.leadCount) as TargetValue} onChange={(v) => setF({ ...f, leadCount: Number(v) })}
+            options={TARGETS.map((n) => ({ value: n, label: n }))} />
+        </div>
       </div>
       <div>
         <Label>Required contact fields</Label>

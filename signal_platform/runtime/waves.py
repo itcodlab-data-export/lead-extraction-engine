@@ -79,3 +79,8 @@ def note_waterfall(cp, stats):
         agg = cp["provider_state"].setdefault("waterfall", {}).setdefault(str(prov)[:24], {"calls": 0, "posts": 0, "fails": 0, "last": None})
         for k in ("calls", "posts", "fails"): agg[k] += int(st.get(k) or 0)
         agg["last"] = st.get("last")
+
+def provider_badges(cp):
+    """{provider: {posts, fails, last}} for the live runner badges: the waterfall counters (counts and status codes only)."""
+    return {k: {"posts": int(v.get("posts", 0)), "fails": int(v.get("fails", 0)), "last": v.get("last")}
+            for k, v in (cp.get("provider_state", {}).get("waterfall") or {}).items()}
