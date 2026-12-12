@@ -40,8 +40,8 @@ def test_progress_doc_has_wave_target_stop_reason_and_provider_badges(db, monkey
 def test_leads_and_csv_carry_buyer_columns():
     for k in ("buyer_quote", "parent_context", "public_contact_in_post"):
         assert k in routes_leads.OUT_KEYS and k in exporter.COLUMNS
-    row = {k: None for k in exporter.COLUMNS} | {"outreach": {"buyer_quote": "=rate kya hai", "parent_context": "Plots near Besa", "public_contact_in_post": "+919876543210",
+    row = {k: None for k in exporter.COLUMNS} | {"outreach": {"buyer_quote": "=rate kya hai", "parent_context": "Plots near Besa", "public_contact_in_post": "+buyer@example.test",
                                                                "matched_terms": ["plot"]}}
     csv = exporter.to_csv([row])
     head, line = csv.splitlines()[:2]
-    assert "buyer_quote" in head and "'=rate kya hai" in line and "'+919876543210" in line     # formula-injection guard still applies
+    assert "buyer_quote" in head and "'=rate kya hai" in line and "'+buyer@example.test" in line     # formula-injection guard still applies
