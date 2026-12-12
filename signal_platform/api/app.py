@@ -4,7 +4,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from signal_platform import __version__
-from signal_platform.api import deps, routes_core, routes_campaigns, routes_stream, routes_leads, routes_data, routes_admin, routes_dev, routes_insights, routes_integrations, routes_crm, routes_clients, routes_runs
+from signal_platform.api import deps, routes_core, routes_campaigns, routes_stream, routes_leads, routes_data, routes_admin, routes_dev, routes_insights, routes_integrations, routes_crm, routes_clients, routes_runs, routes_qa
 from signal_platform.runtime import embed
 
 log = logging.getLogger("signal.api")
@@ -33,7 +33,7 @@ def create_app(settings=None, redis=None):
     origins = [o for o in os.environ.get("SIGNAL_WEB_ORIGINS", "http://localhost:3000").split(",") if o]
     app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE"],
                        allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "Last-Event-ID"])
-    for r in (routes_core, routes_campaigns, routes_stream, routes_leads, routes_data, routes_admin, routes_dev, routes_insights, routes_integrations, routes_crm, routes_clients, routes_runs):
+    for r in (routes_core, routes_campaigns, routes_stream, routes_leads, routes_data, routes_admin, routes_dev, routes_insights, routes_integrations, routes_crm, routes_clients, routes_runs, routes_qa):
         app.include_router(r.router)
 
     @app.exception_handler(Exception)

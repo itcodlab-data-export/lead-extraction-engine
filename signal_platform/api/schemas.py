@@ -107,4 +107,11 @@ class ConnectorToggle(Strict):
 class MetaPage(Strict):
     page_id: str = Field(pattern=r"^\d{5,30}$")
 
+class MarkScrap(Strict):
+    reason: Literal["broker", "seller_ad", "portal", "off_geo", "not_a_buyer", "duplicate", "spam", "other"] = "not_a_buyer"
+    phrase: str | None = Field(default=None, min_length=4, max_length=60)
+
+class PatternUpdate(Strict):
+    status: Literal["auto_active", "disabled"]
+
 CampaignCreate.model_rebuild()

@@ -5,7 +5,7 @@ accepted lead) -> checkpoint -> FINALIZING -> terminal state + unused credits re
 is rejected at 0 credits. A requeued campaign resumes from its checkpoint (same wave, same cursor)."""
 import os, queue, threading, time
 from signal_platform.db import session, state_machine as sm, credits, journal, settle
-from signal_platform.runtime import leases, icp, reaper, progress, search_status, waves, campaign_planner
+from signal_platform.runtime import leases, icp, reaper, progress, search_status, waves, campaign_planner, qa_learning as ql, qa_auditor_worker
 from signal_platform.security import source_registry as reg
 from signal_platform.packs import registry as packs
 from signal_platform.adapters import legacy_sources as ls, b2b_discovery, provider_pool as kp, search_quota as quota
@@ -73,6 +73,8 @@ def _items(conn, ctx, name, signals, match, need):
         item = ls.to_item(sig); sid = item["source_item_id"]
         if not match(icp.item_text(item)):
             yield settle.settle_rejected_item_atomic(conn, tid, cid, tok, name, sid, n, "ICP_MISMATCH"); continue
+        if ql.blocked(ctx.get("qa"), *ql.signal_parts(sig)):                    # S3: a learned junk domain / handle / phrase
+            yield settle.settle_rejected_item_atomic(conn, tid, cid, tok, name, sid, n, "LEARNED_SCRAP"); continue
         try:
             cands = ls.enrich(item)
         except Exception as e:
@@ -145,6 +147,8 @@ def run_campaign(conn, tid, cid, token, worker_id="w1", redis=None):
         trk.update("Discovering Queries", "Building intent queries", force=True)
         with session.tenant_tx(conn, tid, "SYSTEM") as c:   # M18: tenant-marked junk domains are never crawled again
             junk = {r["domain"] for r in c.execute("SELECT domain FROM suppressed_domains").fetchall()}
+            pats, ctx["qa"] = ql.load(c, tid, redis)                            # S3: learned patterns (DB truth, Redis mirror refreshed)
+        junk |= set(pats["domain"])
         junk |= set(plan["blocklists"]["competitors"])
         rids, errs, blocked, ran, last, rej = {}, {}, set(), set(), {}, 0
         done = lambda: ctx["accepted"] >= ctx["target"] or time.time() > ctx["deadline"]
@@ -207,6 +211,10 @@ def run_campaign(conn, tid, cid, token, worker_id="w1", redis=None):
         trk.s["stop_reason"] = cp["stop_reason"]
         _checkpoint(conn, tid, cid, cp, redis)
         end = _finish(conn, tid, cid, token, ctx["hold"], ctx["accepted"], ctx["target"], any_ok, trk.drops(), cp)
+        try:
+            qa_auditor_worker.audit(conn, tid, limit=max(200, ctx["accepted"]), redis=redis, campaign=cid)   # S3: audit this run's leads
+        except Exception:
+            pass                                                                   # QA never changes the run's outcome
         trk.finish(end != "FAILED")
         return end
     except sm.StaleFencing:

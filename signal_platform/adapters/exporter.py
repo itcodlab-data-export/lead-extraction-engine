@@ -5,7 +5,7 @@ from openpyxl import Workbook
 
 OUT = ["signal_reason_type", "pain_or_achievement", "matched_terms", "evidence_snippet", "source_url", "outreach_hook", "platform",
        "public_handle", "post_date", "freshness_badge", "buyer_quote", "parent_context", "public_contact_in_post", "discovery", "sub_niche"]
-QUALITY = ["email_verification_status", "icp_fit_score", "intent_freshness_score", "contactability_score", "lead_score", "lead_tier", "last_seen_at"]
+QUALITY = ["email_verification_status", "icp_fit_score", "intent_freshness_score", "contactability_score", "lead_score", "lead_tier", "last_seen_at", "qa_status", "qa_reason"]
 COLUMNS = ["contact_id", "full_name", "role_title", "company", "domain", "email", "phone", "profile_url", "crm_stage",
            "rating_stars", "origin_class", "country_code", "created_at", *OUT, *QUALITY]
 
@@ -15,7 +15,7 @@ def rows(c, stage=None, limit=50000, where="", args=()):
     return c.execute(f"""SELECT ct.id AS contact_id, ct.full_name, ct.role_title, co.name AS company, co.root_domain AS domain,
                                 ct.email_norm AS email, ct.phone_e164 AS phone, ct.profile_url, ct.crm_stage, ct.rating_stars,
                                 ct.origin_class, ct.country_code, ct.created_at, ct.outreach, ct.email_verification_status, ct.icp_fit_score,
-                                ct.intent_freshness_score, ct.contactability_score, ct.lead_score, ct.lead_tier, ct.last_seen_at
+                                ct.intent_freshness_score, ct.contactability_score, ct.lead_score, ct.lead_tier, ct.last_seen_at, ct.qa_status, ct.qa_reason
                          FROM contacts ct LEFT JOIN companies co ON co.id = ct.company_id
                          LEFT JOIN LATERAL (SELECT cam.client_id, cam.id AS campaign_id, cam.campaign_mode FROM campaign_deliveries d
                                             JOIN campaigns cam ON cam.id = d.campaign_id

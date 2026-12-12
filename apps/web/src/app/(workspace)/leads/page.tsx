@@ -19,7 +19,7 @@ import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Segmented } from "@/components/ui/segmented";
 import { toast } from "@/components/ui/sonner";
-import { LeadSheet, STAGES, TierBadge } from "./lead-sheet";
+import { LeadSheet, QaBadge, STAGES, TierBadge } from "./lead-sheet";
 
 const col = createColumnHelper<Lead>();
 const SORT_KEY: Record<string, string> = { lead_score: "score", full_name: "name", company: "company", crm_stage: "stage", rating_stars: "rating", created_at: "created_at" };
@@ -35,6 +35,7 @@ export default function LeadsPage() {
   const [mode, setMode] = useState<"All" | "B2B" | "B2C">("All");
   const [tier, setTier] = useState("All");
   const [mx, setMx] = useState(false);
+  const [qa, setQa] = useState("All");
   const [exporting, setExporting] = useState(false);
   const [q, setQ] = useState("");
   const [query, setQuery] = useState("");
@@ -44,9 +45,9 @@ export default function LeadsPage() {
   const size = 20;
   const s = sorting[0];
   const filters: LeadFilters = { stage: stage === "All" ? undefined : stage, client: client === "All" ? undefined : client,
-    mode: mode === "All" ? undefined : mode, tier: tier === "All" ? undefined : tier, mx_verified: mx ? "true" : undefined, q: query };
+    mode: mode === "All" ? undefined : mode, tier: tier === "All" ? undefined : tier, mx_verified: mx ? "true" : undefined, qa: qa === "All" ? undefined : qa, q: query };
   const data = useApi(() => api.leads({ ...filters, page, size, sort: SORT_KEY[s?.id ?? "created_at"], order: s?.desc ? "desc" : "asc" }),
-    [stage, client, mode, tier, mx, query, page, s?.id, s?.desc]);
+    [stage, client, mode, tier, mx, qa, query, page, s?.id, s?.desc]);
   const exportCsv = async () => {
     setExporting(true);
     try { download(await api.exportFile("csv", filters), "signal-leads-filtered.csv"); } catch { toast.error("Export failed"); } finally { setExporting(false); }
@@ -69,6 +70,7 @@ export default function LeadsPage() {
         </div>) : <span className="text-ink-3">—</span>;
     } }),
     col.accessor("client", { header: "Client", enableSorting: false, meta: { wide: true }, cell: (i) => i.getValue() ? <Badge tone="outline">{i.getValue()}</Badge> : <span className="text-ink-3">—</span> }),
+    col.accessor("qa_status", { header: "Check", enableSorting: false, meta: { wide: true }, cell: (i) => <QaBadge status={i.getValue()} /> }),
     col.accessor("crm_stage", { header: "Stage", cell: (i) => <Badge tone={STAGE_TONE[i.getValue()]}>{i.getValue()}</Badge> }),
     col.accessor("rating_stars", { header: "Rating", cell: (i) => <Stars value={i.getValue()} /> }),
     col.accessor("created_at", { header: "Added", meta: { wide: true }, cell: (i) => <span className="num text-[13px] text-ink-2">{fmtDate(i.getValue())}</span> }),
@@ -99,6 +101,9 @@ export default function LeadsPage() {
             options={[{ value: "All", label: "All" }, { value: "B2B", label: "B2B" }, { value: "B2C", label: "B2C" }]} />
           <Select ariaLabel="Tier" value={tier} onValueChange={(v) => { setTier(v); setPage(1); }} className="w-[130px]"
             options={[{ value: "All", label: "All tiers" }, { value: "HOT", label: "Hot (75+)" }, { value: "WARM", label: "Warm (60-74)" }]} />
+          <Select ariaLabel="Quality check" value={qa} onValueChange={(v) => { setQa(v); setPage(1); }} className="w-[150px]"
+            options={[{ value: "All", label: "All checks" }, { value: "passed", label: "Passed" }, { value: "review", label: "Needs review" },
+              { value: "scrap", label: "Scrap" }, { value: "unchecked", label: "Not checked" }, { value: "not_scrap", label: "Hide scrap" }]} />
           <Button variant="secondary" aria-pressed={mx} onClick={() => { setMx(!mx); setPage(1); }}
             className={mx ? "text-primary ring-1 ring-[#0071E3]/40" : undefined}>{mx ? <Check size={14} strokeWidth={1.5} /> : null}MX verified only</Button>
           {clients.data?.length ? (
@@ -130,7 +135,7 @@ export default function LeadsPage() {
               <TR key={r.id} data-testid="lead-row" className="cursor-pointer hover:bg-canvas" onClick={() => setSel(r.original.id)}>
                 {r.getVisibleCells().map((c) => <TD key={c.id} className={(c.column.columnDef.meta as { wide?: boolean } | undefined)?.wide ? "hidden md:table-cell" : undefined}>{flexRender(c.column.columnDef.cell, c.getContext())}</TD>)}
               </TR>))}
-            {!data.loading && !data.data?.items.length ? <TR><TD colSpan={9} className="p-0"><GlassEmptyState icon={Table2} title="No leads match" hint="Try a different stage, tier or search term." /></TD></TR> : null}
+            {!data.loading && !data.data?.items.length ? <TR><TD colSpan={10} className="p-0"><GlassEmptyState icon={Table2} title="No leads match" hint="Try a different stage, tier or search term." /></TD></TR> : null}
           </TBody>
         </Table>
         <div className="flex items-center justify-between border-t border-hairline px-4 py-3 text-[13px] text-ink-2">
