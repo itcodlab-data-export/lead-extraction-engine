@@ -2,20 +2,25 @@
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import Response
 from signal_platform.api import deps, schemas
+from signal_platform.api.routes_leads import Filters
 from signal_platform.adapters import exporter
 from signal_platform.db import session, hmac_keys, journal
 from signal_platform.runtime import outbox
 
 router = APIRouter(prefix="/v1")
 
+def _export_rows(t, f):
+    where, args = f.sql()
+    return exporter.rows(t, where=where, args=args)
+
 @router.get("/exports/leads.csv")
-def export_csv(stage: str | None = None, p=Depends(deps.ANY_ROLE), c=Depends(deps.conn)):
-    with session.tenant_tx(c, p.tenant_id, p.role) as t: data = exporter.rows(t, stage)
+def export_csv(f: Filters = Depends(), p=Depends(deps.ANY_ROLE), c=Depends(deps.conn)):
+    with session.tenant_tx(c, p.tenant_id, p.role) as t: data = _export_rows(t, f)
     return Response(exporter.to_csv(data), media_type="text/csv", headers={"Content-Disposition": "attachment; filename=leads.csv"})
 
 @router.get("/exports/leads.xlsx")
-def export_xlsx(stage: str | None = None, p=Depends(deps.ANY_ROLE), c=Depends(deps.conn)):
-    with session.tenant_tx(c, p.tenant_id, p.role) as t: data = exporter.rows(t, stage)
+def export_xlsx(f: Filters = Depends(), p=Depends(deps.ANY_ROLE), c=Depends(deps.conn)):
+    with session.tenant_tx(c, p.tenant_id, p.role) as t: data = _export_rows(t, f)
     return Response(exporter.to_xlsx(data), headers={"Content-Disposition": "attachment; filename=leads.xlsx"},
                     media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 

@@ -32,18 +32,31 @@ export interface Lead {
   signal_reason_type: string | null; pain_or_achievement: string | null; matched_terms: string[]; evidence_snippet: string | null;
   source_url: string | null; outreach_hook: string | null;
   platform: string | null; public_handle: string | null; post_date: string | null; freshness_badge: string | null;
+  mode?: "B2B" | "B2C" | null; email_verification_status?: "mx_verified" | "phone_only" | "public_thread" | null;
+  icp_fit_score?: number | null; intent_freshness_score?: number | null; contactability_score?: number | null;
+  lead_score?: number | null; lead_tier?: "HOT" | "WARM" | null; last_seen_at?: string | null;
 }
+export type LeadFilters = { stage?: string; client?: string; mode?: string; tier?: string; mx_verified?: string; q?: string };
+export const DROP_LABELS: Record<string, string> = {
+  serper_quota: "Search quota", off_geo: "Outside target area", broker_spam: "Broker or portal", directory_domain: "Directory site",
+  competitor: "Competitor", suppressed_domain: "Suppressed domain", invalid_mx: "Email domain cannot receive mail", no_contact: "No contact found",
+  duplicate: "Already found", low_score: "Score below 60", crawl_timeout: "Site did not load",
+};
 export interface RunProgress {
   run_id?: string | null; live: boolean; state?: string; status?: string; progress_pct?: number; current_stage?: string; current_step_detail?: string;
   elapsed_seconds?: number; events?: { at: string; text: string }[];
   funnel?: { candidates_found: number; filtered_out: number; sites_crawled: number; contacts_found: number; leads_accepted: number; leads_rejected: number };
+  drop_reasons?: Record<string, number>; discovery_provider_used?: string | null; stalled?: boolean;
 }
 export interface Page<T> { total: number; page: number; size: number; items: T[] }
 export interface Connector { name: string; pool: string; signal: string; enabled: boolean; missing_credentials: string[]; free?: boolean }
 export interface BlockItem { id: number; category: string; match_type: string; value: string; created_at: string }
 export interface Insights {
   series: { day: string; accepted: number; rejected: number }[]; reasons: { reason: string; n: number }[];
-  stages: { stage: string; n: number }[]; benchmarks: { metric: string; value: number; k_tenants: number }[]; benchmark_note: string | null;
+  stages: { stage: string; n: number }[];
+  quality?: { total: number; hot: number; warm: number; mx_verified: number; phone_only: number; public_thread: number; b2b: number; b2c: number; avg_score: number | null };
+  drop_reasons?: { reason: string; n: number }[];
+  benchmarks: { metric: string; value: number; k_tenants: number }[]; benchmark_note: string | null;
 }
 export interface TenantRow {
   id: string; name: string; status: string; industry: string; tier: string; daily_credit_cap: number; daily_lock_quota: number;
@@ -56,6 +69,7 @@ export interface Console {
   incidents: { id: number; severity: string; code: string; message: string; sig_ids: string[]; created_at: string; resolved_at: string | null }[];
   lessons: { id: string; title: string }[]; backup: Record<string, unknown>;
 }
+export interface Suppression { id: number; domain: string; reason: string; created_at: string }
 export interface SignalEvent { id: number; type: string; meta: Record<string, unknown>; at: string }
 
 export class ApiError extends Error {
@@ -84,6 +98,11 @@ async function req<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 const body = (v: unknown) => JSON.stringify(v);
+const qs = (q: Record<string, string | number | undefined>) => {
+  const p = new URLSearchParams();
+  Object.entries(q).forEach(([k, v]) => { if (v !== undefined && v !== "") p.set(k, String(v)); });
+  return p.toString();
+};
 
 export const api = {
   login: (tenant_id: string, login: string, password: string) =>
@@ -100,18 +119,17 @@ export const api = {
   campaignAction: (id: string, action: "pause" | "resume" | "cancel") => req<{ state: string }>(`/v1/campaigns/${id}/${action}`, { method: "POST" }),
   clients: () => req<Client[]>("/v1/clients"),
   createClient: (v: { name: string; offering?: string | null }) => req<Client>("/v1/clients", { method: "POST", body: body(v) }),
-  leads: (q: Record<string, string | number | undefined>) => {
-    const p = new URLSearchParams();
-    Object.entries(q).forEach(([k, v]) => { if (v !== undefined && v !== "") p.set(k, String(v)); });
-    return req<Page<Lead>>(`/v1/leads?${p}`);
-  },
+  leads: (q: Record<string, string | number | undefined>) => req<Page<Lead>>(`/v1/leads?${qs(q)}`),
   runProgress: (id: string) => req<RunProgress>(`/v1/runs/${id}/progress`),
   lead: (id: string) => req<Lead>(`/v1/leads/${id}`),
   patchLead: (id: string, v: Partial<{ crm_stage: Stage; reaction_tag: string; rating_stars: number; won_shield_days: number }>) =>
     req<Lead>(`/v1/leads/${id}`, { method: "PATCH", body: body(v) }),
   notMyBuyer: (id: string) => req(`/v1/leads/${id}/not-my-buyer`, { method: "POST" }),
   eraseLead: (id: string) => req(`/v1/leads/${id}/erase`, { method: "POST" }),
-  exportFile: (kind: "csv" | "xlsx") => req<Blob>(`/v1/exports/leads.${kind}`),
+  exportFile: (kind: "csv" | "xlsx", f: LeadFilters = {}) => req<Blob>(`/v1/exports/leads.${kind}?${qs(f)}`),
+  suppressions: () => req<Suppression[]>("/v1/suppressions"),
+  suppress: (domain: string, reason = "junk") => req<Suppression>("/v1/suppressions", { method: "POST", body: body({ domain, reason }) }),
+  unsuppress: (id: number) => req(`/v1/suppressions/${id}`, { method: "DELETE" }),
   syncSheets: () => req<{ queued: number }>("/v1/exports/sheets", { method: "POST" }),
   blocklist: () => req<BlockItem[]>("/v1/blocklist"),
   block: (v: { category: string; kind: string; value: string }) => req("/v1/blocklist", { method: "POST", body: body(v) }),

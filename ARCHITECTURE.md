@@ -66,3 +66,4 @@ GOOGLE_SA_JSON (Service Account JSON, Sheets scope), SHEET_ID, SEC_CONTACT, TELE
 - 2026-12-12 Signal: `signal_platform/adapters/b2b_news.py` (Google News India RSS -> trigger headlines -> company -> first-party domain), used by b2b_discovery when paid search gives nothing; provider label from `search_quota.provider()`.
 - 2026-12-12 Signal: `signal_platform/adapters/lead_quality.py` (shared 3-part lead score), `suppressed_domains` table + `/v1/suppressions` routes, `gates.suppressed_domain`.
 - 2026-12-12 Signal: `b2b_http` circuit breaker; `runtime/progress.DROPS` + `REASON` map + heartbeat key `sig:hb:{tenant}:{campaign}`; global 500 handler in `api/app.py`.
+- 2026-12-12 Signal: `routes_leads.Filters` shared by the leads list and the exports; `/v1/insights` quality + drop_reasons blocks.

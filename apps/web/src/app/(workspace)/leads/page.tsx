@@ -2,9 +2,9 @@
 import { useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { createColumnHelper, flexRender, getCoreRowModel, useReactTable, type SortingState } from "@tanstack/react-table";
-import { ArrowDown, ArrowUp, Table2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, Download, Table2 } from "lucide-react";
 import { GlassEmptyState } from "@/components/ui/glass-empty-state";
-import { api, type Lead } from "@/lib/api";
+import { api, download, type Lead, type LeadFilters } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 import { fmtDate, fmtNum } from "@/lib/utils";
 import { PageHeader, ErrorNote } from "@/components/shell/page-header";
@@ -17,10 +17,12 @@ import { Select } from "@/components/ui/select";
 import { Stars } from "@/components/ui/stars";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { LeadSheet, STAGES } from "./lead-sheet";
+import { Segmented } from "@/components/ui/segmented";
+import { toast } from "@/components/ui/sonner";
+import { LeadSheet, STAGES, TierBadge } from "./lead-sheet";
 
 const col = createColumnHelper<Lead>();
-const SORT_KEY: Record<string, string> = { full_name: "name", company: "company", crm_stage: "stage", rating_stars: "rating", created_at: "created_at" };
+const SORT_KEY: Record<string, string> = { lead_score: "score", full_name: "name", company: "company", crm_stage: "stage", rating_stars: "rating", created_at: "created_at" };
 const STAGE_TONE: Record<string, "neutral" | "blue" | "green" | "amber" | "red"> = { New: "neutral", Contacted: "blue", Qualified: "amber", Won: "green", Lost: "red" };
 
 export default function LeadsPage() {
@@ -30,6 +32,10 @@ export default function LeadsPage() {
   const searchParams = useSearchParams();
   const [stage, setStage] = useState("All");
   const [client, setClient] = useState(searchParams.get("client") ?? "All");
+  const [mode, setMode] = useState<"All" | "B2B" | "B2C">("All");
+  const [tier, setTier] = useState("All");
+  const [mx, setMx] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [q, setQ] = useState("");
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
@@ -37,9 +43,18 @@ export default function LeadsPage() {
   const [sel, setSel] = useState<string | null>(null);
   const size = 20;
   const s = sorting[0];
-  const data = useApi(() => api.leads({ stage: stage === "All" ? undefined : stage, client: client === "All" ? undefined : client, q: query, page, size,
-    sort: SORT_KEY[s?.id ?? "created_at"], order: s?.desc ? "desc" : "asc" }), [stage, client, query, page, s?.id, s?.desc]);
+  const filters: LeadFilters = { stage: stage === "All" ? undefined : stage, client: client === "All" ? undefined : client,
+    mode: mode === "All" ? undefined : mode, tier: tier === "All" ? undefined : tier, mx_verified: mx ? "true" : undefined, q: query };
+  const data = useApi(() => api.leads({ ...filters, page, size, sort: SORT_KEY[s?.id ?? "created_at"], order: s?.desc ? "desc" : "asc" }),
+    [stage, client, mode, tier, mx, query, page, s?.id, s?.desc]);
+  const exportCsv = async () => {
+    setExporting(true);
+    try { download(await api.exportFile("csv", filters), "signal-leads-filtered.csv"); } catch { toast.error("Export failed"); } finally { setExporting(false); }
+  };
   const columns = useMemo(() => [
+    col.accessor("lead_score", { header: "Score", cell: (i) => i.getValue() != null ? (
+      <span className="flex items-center gap-1.5"><span className="num font-semibold text-ink">{i.getValue()}</span><TierBadge tier={i.row.original.lead_tier} /></span>
+    ) : <span className="text-ink-3">—</span> }),
     col.accessor("full_name", { header: "Name", cell: (i) => <span className="font-medium">{i.getValue() ?? "—"}</span> }),
     col.accessor("role_title", { header: "Role", enableSorting: false, meta: { wide: true }, cell: (i) => <span className="text-ink-2">{i.getValue() ?? "—"}</span> }),
     col.accessor("company", { header: "Company", cell: (i) => i.getValue() ?? "—" }),
@@ -74,11 +89,17 @@ export default function LeadsPage() {
           ))}
         </div>
       ) : null}
-      <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+      <div className="mb-4 flex flex-col gap-3 xl:flex-row xl:items-start xl:justify-between">
         <Tabs value={stage} onValueChange={(v) => { setStage(v); setPage(1); }}>
           <TabsList>{["All", ...STAGES].map((x) => <TabsTrigger key={x} value={x}>{x}</TabsTrigger>)}</TabsList>
         </Tabs>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2" data-testid="lead-filters">
+          <Segmented ariaLabel="Mode" value={mode} onChange={(v) => { setMode(v); setPage(1); }}
+            options={[{ value: "All", label: "All" }, { value: "B2B", label: "B2B" }, { value: "B2C", label: "B2C" }]} />
+          <Select ariaLabel="Tier" value={tier} onValueChange={(v) => { setTier(v); setPage(1); }} className="w-[130px]"
+            options={[{ value: "All", label: "All tiers" }, { value: "HOT", label: "Hot (75+)" }, { value: "WARM", label: "Warm (60-74)" }]} />
+          <Button variant="secondary" aria-pressed={mx} onClick={() => { setMx(!mx); setPage(1); }}
+            className={mx ? "text-primary ring-1 ring-[#0071E3]/40" : undefined}>{mx ? <Check size={14} strokeWidth={1.5} /> : null}MX verified only</Button>
           {clients.data?.length ? (
             <Select ariaLabel="Client" value={client} onValueChange={(v) => { setClient(v); setPage(1); }} className="w-[180px]"
               options={[{ value: "All", label: "All clients" }, ...clients.data.map((c) => ({ value: c.id, label: c.name }))]} />
@@ -87,6 +108,7 @@ export default function LeadsPage() {
             <Input aria-label="Search leads" placeholder="Search name, company, role" value={q} onChange={(e) => setQ(e.target.value)} className="md:w-[280px]" />
             <Button type="submit" variant="secondary">Search</Button>
           </form>
+          <Button variant="secondary" disabled={exporting || !data.data?.total} onClick={exportCsv}><Download size={14} strokeWidth={1.5} /> Export Filtered CSV</Button>
         </div>
       </div>
       <Card>
@@ -107,7 +129,7 @@ export default function LeadsPage() {
               <TR key={r.id} data-testid="lead-row" className="cursor-pointer hover:bg-canvas" onClick={() => setSel(r.original.id)}>
                 {r.getVisibleCells().map((c) => <TD key={c.id} className={(c.column.columnDef.meta as { wide?: boolean } | undefined)?.wide ? "hidden md:table-cell" : undefined}>{flexRender(c.column.columnDef.cell, c.getContext())}</TD>)}
               </TR>))}
-            {!data.loading && !data.data?.items.length ? <TR><TD colSpan={8} className="p-0"><GlassEmptyState icon={Table2} title="No leads match" hint="Try a different stage or search term." /></TD></TR> : null}
+            {!data.loading && !data.data?.items.length ? <TR><TD colSpan={9} className="p-0"><GlassEmptyState icon={Table2} title="No leads match" hint="Try a different stage, tier or search term." /></TD></TR> : null}
           </TBody>
         </Table>
         <div className="flex items-center justify-between border-t border-hairline px-4 py-3 text-[13px] text-ink-2">

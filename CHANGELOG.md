@@ -106,3 +106,4 @@ APPROVED-BY-FAIZ: 2026-11-26 PR4 protected files ok
 - 2026-12-12 Signal: Google News B2B trigger discovery, discovery provider recorded per run, Nagpur city kept in corridor lists, b2c post text phone/email redaction.
 - 2026-12-12 Signal: 3-part lead score (ICP fit / intent freshness / contactability), email verification status, re-discovery refresh, /v1/suppressions (migration 009).
 - 2026-12-12 Signal: per-host circuit breaker, 11 drop-reason counters per run, worker heartbeat + stalled flag, fixed internal-error body.
+- 2026-12-12 Signal: leads filter bar + filtered CSV export, lead score breakdown + Suppress Domain in the drawer, run provider + drop reasons on campaigns, lead-quality and drop-reason insights.

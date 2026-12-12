@@ -1,5 +1,7 @@
 "use client";
-import { api } from "@/lib/api";
+import { api, DROP_LABELS } from "@/lib/api";
+import { fmtNum } from "@/lib/utils";
+import { Stat } from "@/components/ui/stat";
 import { useApi } from "@/lib/use-api";
 import { PageHeader, ErrorNote } from "@/components/shell/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -31,6 +33,9 @@ export default function InsightsPage() {
   const reasonMax = Math.max(1, ...reasons.map((r) => r.n));
   const arcNodes: ArcNode[] = stages.slice(0, 4).map((s, i) => ({ label: s.stage, value: s.n.toLocaleString("en-US"), side: i % 2 === 0 ? "left" : "right" }));
   const grid = toWeekGrid(series);
+  const q = d.data?.quality;
+  const drops = d.data?.drop_reasons ?? [];
+  const dropMax = Math.max(1, ...drops.map((x) => x.n));
   const last14 = series.slice(-14).map((s) => ({ label: s.day.slice(8), value: s.accepted }));
   return (
     <>
@@ -65,6 +70,28 @@ export default function InsightsPage() {
                 <Progress value={(r.n / reasonMax) * 100} />
               </div>
             )) : <p className="text-[14px] text-ink-2">No rejections yet.</p>}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader><div><CardTitle>Lead quality</CardTitle><CardDescription>Every saved lead, scored on ICP fit, intent freshness and contactability</CardDescription></div></CardHeader>
+          <CardContent>{q ? (
+            <div className="grid grid-cols-2 gap-5 sm:grid-cols-4" data-testid="insights-quality">
+              <Stat label="Hot (75+)" value={fmtNum(q.hot)} /><Stat label="Warm (60-74)" value={fmtNum(q.warm)} />
+              <Stat label="MX verified" value={fmtNum(q.mx_verified)} /><Stat label="Average score" value={q.avg_score == null ? "—" : String(q.avg_score)} />
+              <Stat label="Phone only" value={fmtNum(q.phone_only)} /><Stat label="Public thread" value={fmtNum(q.public_thread)} />
+              <Stat label="B2B" value={fmtNum(q.b2b)} /><Stat label="B2C" value={fmtNum(q.b2c)} />
+            </div>
+          ) : d.data ? <p className="text-[14px] text-ink-2">No scored leads yet.</p> : <Skeleton className="h-32" />}</CardContent>
+        </Card>
+        <Card>
+          <CardHeader><div><CardTitle>Why candidates were dropped</CardTitle><CardDescription>Finished runs, last 30 days</CardDescription></div></CardHeader>
+          <CardContent className="space-y-3" data-testid="insights-drops">
+            {drops.length ? drops.map((x) => (
+              <div key={x.reason}>
+                <div className="mb-1 flex justify-between text-[13px]"><span className="text-ink-2">{DROP_LABELS[x.reason] ?? x.reason}</span><span className="num text-ink">{fmtNum(x.n)}</span></div>
+                <Progress value={(x.n / dropMax) * 100} />
+              </div>
+            )) : <p className="text-[14px] text-ink-2">{d.data ? "No finished runs with drops in the last 30 days." : "—"}</p>}
           </CardContent>
         </Card>
         <Card>

@@ -16,22 +16,31 @@ SELECT = """SELECT ct.id, ct.full_name, ct.role_title, ct.email_norm AS email, c
                                 WHERE cd.contact_id = ct.id ORDER BY cd.delivered_at DESC LIMIT 1) cd ON true
             LEFT JOIN clients cl ON cl.id = cd.client_id WHERE NOT ct.is_erased"""
 
+class Filters:
+    """The leads table filter bar. Shared by GET /v1/leads and the CSV / Excel export, so an export holds exactly the rows on screen.
+    The SQL expects the aliases ct (contacts), co (companies) and cd (latest delivery lateral with client_id / campaign_mode)."""
+    def __init__(self, stage: str | None = None, client: str | None = None, q: str | None = Query(default=None, max_length=100),
+                 mode: str | None = Query(default=None, pattern="^(B2B|B2C)$"), tier: str | None = Query(default=None, pattern="^(HOT|WARM)$"),
+                 mx_verified: bool = False):
+        self.stage, self.client, self.q, self.mode, self.tier, self.mx_verified = stage, client, q, mode, tier, mx_verified
+
+    def sql(self):
+        where, args = "", []
+        if self.stage: where += " AND ct.crm_stage = %s"; args.append(self.stage)
+        if self.client: where += " AND cd.client_id::text = %s"; args.append(self.client)
+        if self.mode: where += " AND cd.campaign_mode = %s"; args.append(self.mode)
+        if self.tier: where += " AND ct.lead_tier = %s"; args.append(self.tier)
+        if self.mx_verified: where += " AND ct.email_verification_status = 'mx_verified'"
+        if self.q:
+            where += " AND (ct.full_name ILIKE %s OR co.name ILIKE %s OR co.root_domain ILIKE %s OR ct.role_title ILIKE %s)"
+            args += [f"%{self.q}%"] * 4
+        return where, args
+
 @router.get("")
-def list_(stage: str | None = None, client: str | None = None, q: str | None = Query(default=None, max_length=100),
-          mode: str | None = Query(default=None, pattern="^(B2B|B2C)$"), tier: str | None = Query(default=None, pattern="^(HOT|WARM)$"),
-          mx_verified: bool = False,
-          sort: str = "created_at", order: str = "desc", page: int = Query(default=1, ge=1),
+def list_(f: Filters = Depends(), sort: str = "created_at", order: str = "desc", page: int = Query(default=1, ge=1),
           size: int = Query(default=25, ge=1, le=200), p=Depends(deps.ANY_ROLE), c=Depends(deps.conn)):
     if sort not in SORTS or order not in ("asc", "desc"): raise HTTPException(422, "bad sort")
-    where, args = "", []
-    if stage: where += " AND ct.crm_stage = %s"; args.append(stage)
-    if client: where += " AND cd.client_id = %s"; args.append(client)
-    if mode: where += " AND cd.campaign_mode = %s"; args.append(mode)
-    if tier: where += " AND ct.lead_tier = %s"; args.append(tier)
-    if mx_verified: where += " AND ct.email_verification_status = 'mx_verified'"
-    if q:
-        where += " AND (ct.full_name ILIKE %s OR co.name ILIKE %s OR co.root_domain ILIKE %s OR ct.role_title ILIKE %s)"
-        args += [f"%{q}%"] * 4
+    where, args = f.sql()
     with session.tenant_tx(c, p.tenant_id, p.role) as t:
         total = t.execute(f"SELECT count(*) AS n FROM ({SELECT}{where}) x", args).fetchone()["n"]
         rows = t.execute(f"{SELECT}{where} ORDER BY {SORTS[sort]} {order} NULLS LAST, ct.id LIMIT %s OFFSET %s",
