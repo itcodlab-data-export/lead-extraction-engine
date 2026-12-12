@@ -58,9 +58,13 @@ function Intel({ l }: { l: Lead }) {
       {l.platform ? <Row k="Platform" v={<span className="flex items-center gap-2"><Badge tone="outline">{l.platform}</Badge>{l.public_handle ?? "Public Thread Author"}{l.freshness_badge ? <Badge tone="blue">{l.freshness_badge}</Badge> : null}</span>} /> : null}
       <Row k="Signal reason" v={<Badge tone="blue">{l.signal_reason_type}</Badge>} />
       <div><div className="text-[12px] text-ink-3">Pain / Achievement</div><p className="text-[14px] text-ink">{l.pain_or_achievement}</p></div>
-      <div><div className="text-[12px] text-ink-3">Evidence</div><p className="text-[13px] italic text-ink-2">{l.evidence_snippet}</p></div>
+      {l.buyer_quote ? (
+        <div data-testid="buyer-quote"><div className="text-[12px] text-ink-3">Buyer&apos;s own words</div><p className="text-[14px] text-ink">“{l.buyer_quote}”</p>
+          {l.parent_context ? <p className="mt-1 text-[12px] text-ink-3">On: {l.parent_context}</p> : null}</div>
+      ) : <div><div className="text-[12px] text-ink-3">Evidence</div><p className="text-[13px] italic text-ink-2">{l.evidence_snippet}</p></div>}
+      {l.public_contact_in_post ? <Row k="Contact shared by buyer" v={<span className="num">{l.public_contact_in_post}</span>} /> : null}
       <div className="flex flex-wrap gap-1">{l.matched_terms.map((t) => <Badge key={t} tone="outline">{t}</Badge>)}</div>
-      {l.source_url ? <a href={l.source_url} target="_blank" rel="noopener noreferrer" className="block break-all text-[13px] text-primary hover:underline">{l.source_url}</a> : null}
+      {l.source_url ? <a href={l.source_url} target="_blank" rel="noopener noreferrer" className="block break-all text-[13px] text-primary hover:underline">{isPublic ? "Reply on the buyer's post" : l.source_url}</a> : null}
       <div className="rounded-[10px] bg-canvas p-3 text-[13px] text-ink"><div className="mb-1 text-[12px] text-ink-3">Outreach hook</div>{l.outreach_hook}</div>
       <Button size="sm" variant="secondary" onClick={copy}><Copy size={14} strokeWidth={1.5} /> {isPublic ? "Copy Reply Hook" : "Copy Outreach Hook"}</Button>
     </section>

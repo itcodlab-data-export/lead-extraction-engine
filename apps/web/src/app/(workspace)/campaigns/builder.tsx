@@ -11,12 +11,20 @@ import { cn } from "@/lib/utils";
 import { useApi } from "@/lib/use-api";
 import { ClientIcpSection, emptyIcp, icpPayload, type IcpForm } from "./client-icp-section";
 
+type Mode = "B2B" | "B2C" | "HYBRID";
+const MODES: { value: Mode; label: string }[] = [{ value: "B2B", label: "B2B" }, { value: "B2C", label: "B2C" }, { value: "HYBRID", label: "Hybrid" }];
+const WAVES = [{ value: "4", label: "4 waves (recommended)" }, { value: "3", label: "3 waves" }, { value: "2", label: "2 waves" }, { value: "1", label: "1 wave" }];
+const MODE_HINT: Record<Mode, string> = {
+  B2B: "Businesses with a website, a mail-ready email or a phone.",
+  B2C: "Real buyers only: their own public posts and comments. Outreach is a reply on that post; a contact is kept only if the buyer shared it there.",
+  HYBRID: "Runs business and public-buyer sources together. Each lead keeps the rules of its own kind.",
+};
 const COUNTRIES = [{ value: "ANY", label: "Any country" }, { value: "US", label: "United States" }, { value: "IN", label: "India" }];
 
 export function CampaignBuilder({ open, onOpenChange, connectors, industry, onCreated }: {
   open: boolean; onOpenChange: (v: boolean) => void; connectors: Connector[]; industry: string | null; onCreated: () => void;
 }) {
-  const [f, setF] = useState({ name: "", credits: 50, mode: "B2B" as "B2B" | "B2C", country: "ANY", state: "", city: "", age: 30, picks: [] as string[] });
+  const [f, setF] = useState({ name: "", credits: 100, mode: "B2B" as Mode, waves: "4", country: "ANY", state: "", city: "", age: 30, picks: [] as string[] });
   const [icp, setIcp] = useState<IcpForm>(emptyIcp());
   const clients = useApi(api.clients);
   const [problems, setProblems] = useState<string[]>([]);
@@ -25,7 +33,7 @@ export function CampaignBuilder({ open, onOpenChange, connectors, industry, onCr
   const submit = async () => {
     setBusy(true); setProblems([]);
     try {
-      await api.createCampaign({ name: f.name, connectors: f.picks, credits: f.credits, campaign_mode: f.mode,
+      await api.createCampaign({ name: f.name, connectors: f.picks, credits: f.credits, campaign_mode: f.mode, max_waves: Number(f.waves),
         country_code: f.country === "ANY" ? null : f.country, state_slug: f.state || null, city_slug: f.city || null, max_signal_age_days: f.age,
         ...icpPayload(icp) },
         `ui-${crypto.randomUUID()}`);
@@ -45,14 +53,17 @@ export function CampaignBuilder({ open, onOpenChange, connectors, industry, onCr
             <div><Label>Industry cluster</Label><div className="flex h-10 items-center rounded-[12px] border border-hairline bg-canvas px-3 text-[14px] text-ink-2">{industry?.replace(/_/g, " ") ?? "—"}</div></div>
             <div><Label htmlFor="credits">Credits to reserve</Label><Input id="credits" type="number" min={1} className="num" value={f.credits} onChange={(e) => setF({ ...f, credits: Number(e.target.value) })} /></div>
           </div>
-          <div><Label>Audience</Label><Segmented ariaLabel="Campaign mode" value={f.mode} onChange={(v) => { setF({ ...f, mode: v }); if (v === "B2C") setIcp({ ...icp, wantEmail: false, wantPhone: false, wantWebsite: false }); }} options={[{ value: "B2B", label: "B2B" }, { value: "B2C", label: "B2C" }]} />
-            {f.mode === "B2C" ? <p className="mt-1 text-[12px] text-ink-3">Public buyer-intent threads carry no email or phone — outreach is a reply on the public post.</p> : null}
+          <div className="grid gap-3 sm:grid-cols-[auto_1fr]">
+            <div><Label>Audience</Label><Segmented ariaLabel="Campaign mode" value={f.mode} onChange={(v) => { setF({ ...f, mode: v }); if (v !== "B2B") setIcp({ ...icp, wantEmail: false, wantPhone: false, wantWebsite: false }); }} options={MODES} /></div>
+            <div><Label>Search depth</Label><Select ariaLabel="Search depth" value={f.waves} onValueChange={(v) => setF({ ...f, waves: v })} options={WAVES} /></div>
           </div>
+          <p className="-mt-2 text-[12px] text-ink-3" data-testid="mode-hint">{MODE_HINT[f.mode]} Waves: precise brief, wider areas, free sources, final sweep. Stops at the target.</p>
           <div className="grid gap-3 sm:grid-cols-3">
             <div><Label>Country</Label><Select ariaLabel="Country" value={f.country} onValueChange={(v) => setF({ ...f, country: v })} options={COUNTRIES} /></div>
             <div><Label htmlFor="st">State</Label><Input id="st" value={f.state} onChange={(e) => setF({ ...f, state: e.target.value })} placeholder="optional" /></div>
             <div><Label htmlFor="city">City</Label><Input id="city" value={f.city} onChange={(e) => setF({ ...f, city: e.target.value })} placeholder="optional" /></div>
           </div>
+          {f.credits < icp.leadCount ? <p className="-mt-2 text-[12px] text-[#9A5B00]" data-testid="credit-cap">{f.credits} credits reserved, so at most {f.credits} of the {icp.leadCount} target leads can be saved.</p> : null}
           <div><Label htmlFor="age">Signal freshness (days)</Label><Input id="age" type="number" min={1} max={365} className="num" value={f.age} onChange={(e) => setF({ ...f, age: Number(e.target.value) })} /></div>
           <div>
             <Label>Sources</Label>

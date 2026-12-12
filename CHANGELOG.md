@@ -110,3 +110,4 @@ APPROVED-BY-FAIZ: 2026-11-26 PR4 protected files ok
 - 2026-12-13 Signal long dashboard session (30 days, all tabs); see docs/signal/CHANGELOG.md.
 - 2026-12-13 Signal multi-wave campaigns + headless runner (migration 010); see docs/signal/CHANGELOG.md.
 - 2026-12-13 Signal Slice W2: buyer-only B2C comments (YouTube &lc= permalinks, Reddit comments, Hinglish asks) and search provider waterfall. No migration.
+- 2026-12-13 Signal Slice W3: campaign creator (B2B/B2C/Hybrid, 25/50/100/200, waves), live wave progress + provider badges, buyer columns in leads and CSV. No migration.

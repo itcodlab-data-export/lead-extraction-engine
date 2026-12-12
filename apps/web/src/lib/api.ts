@@ -13,11 +13,11 @@ export interface Overview {
 }
 export interface Icp {
   target_buyer_segments?: string[]; target_keywords?: string[]; target_locations?: string[];
-  target_lead_count?: number | null; required_contact_fields?: string[];
+  target_lead_count?: number | null; required_contact_fields?: string[]; mode?: string | null; max_waves?: number | null;
 }
 export interface Client { id: string; name: string; offering: string | null; created_at: string }
 export interface Campaign {
-  id: string; name: string; state: string; campaign_mode: "B2B" | "B2C"; country_code: string | null; state_slug: string | null;
+  id: string; name: string; state: string; campaign_mode: "B2B" | "B2C" | "HYBRID"; country_code: string | null; state_slug: string | null;
   city_slug: string | null; max_signal_age_days: number; exclusivity_days: number; recipe: { connectors?: string[] };
   client_id: string | null; icp: Icp;
   accepted: number; rejected: number; dlq: number; created_at: string;
@@ -32,6 +32,7 @@ export interface Lead {
   signal_reason_type: string | null; pain_or_achievement: string | null; matched_terms: string[]; evidence_snippet: string | null;
   source_url: string | null; outreach_hook: string | null;
   platform: string | null; public_handle: string | null; post_date: string | null; freshness_badge: string | null;
+  buyer_quote?: string | null; parent_context?: string | null; public_contact_in_post?: string | null;
   mode?: "B2B" | "B2C" | null; email_verification_status?: "mx_verified" | "phone_only" | "public_thread" | null;
   icp_fit_score?: number | null; intent_freshness_score?: number | null; contactability_score?: number | null;
   lead_score?: number | null; lead_tier?: "HOT" | "WARM" | null; last_seen_at?: string | null;
@@ -47,6 +48,9 @@ export interface RunProgress {
   elapsed_seconds?: number; events?: { at: string; text: string }[];
   funnel?: { candidates_found: number; filtered_out: number; sites_crawled: number; contacts_found: number; leads_accepted: number; leads_rejected: number };
   drop_reasons?: Record<string, number>; discovery_provider_used?: string | null; stalled?: boolean;
+  wave?: { current: number; total: number; name?: string } | null; target?: number | null;
+  stop_reason?: "target_reached" | "supply_exhausted" | "budget_cap" | null;
+  providers?: Record<string, { posts: number; fails: number; last: number | null }>;
 }
 export interface Page<T> { total: number; page: number; size: number; items: T[] }
 export interface Connector { name: string; pool: string; signal: string; enabled: boolean; missing_credentials: string[]; free?: boolean }

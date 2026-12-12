@@ -97,3 +97,4 @@ Faiz: (1) add the approval line (see blocker 1) at the bottom of CHANGELOG.md on
 - 2026-12-13 Signal long dashboard session (30 days, all tabs); see docs/signal/CHANGELOG.md.
 - 2026-12-13 Signal multi-wave campaigns + headless runner (migration 010); see docs/signal/CHANGELOG.md.
 - 2026-12-13 Signal Slice W2 merged pending: buyer-only B2C comments + provider waterfall (docs/signal/STATE.md).
+- 2026-12-13 Signal Slice W3 screens (docs/signal/STATE.md).

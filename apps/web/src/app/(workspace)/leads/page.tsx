@@ -64,7 +64,8 @@ export default function LeadsPage() {
         <div className="max-w-[300px] min-w-0" data-testid="why-cell">
           <div className="flex flex-wrap items-center gap-1"><Badge tone="blue">{l.signal_reason_type}</Badge>
             {l.matched_terms.slice(0, 2).map((t) => <Badge key={t} tone="outline">{t}</Badge>)}</div>
-          <div className="mt-1 truncate text-[12px] text-ink-2">{l.pain_or_achievement}</div>
+          <div className="mt-1 truncate text-[12px] text-ink-2">{l.buyer_quote ? `“${l.buyer_quote}”` : l.pain_or_achievement}</div>
+          {l.platform ? <div className="mt-0.5 truncate text-[11px] text-ink-3">{l.public_handle ?? "Public author"}{l.public_contact_in_post ? " · shared a contact" : ""}</div> : null}
         </div>) : <span className="text-ink-3">—</span>;
     } }),
     col.accessor("client", { header: "Client", enableSorting: false, meta: { wide: true }, cell: (i) => i.getValue() ? <Badge tone="outline">{i.getValue()}</Badge> : <span className="text-ink-3">—</span> }),
