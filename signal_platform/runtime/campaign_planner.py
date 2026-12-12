@@ -49,7 +49,8 @@ def _queries(icp, name, w, cap):
 
 def plan(icp, mode=None, connectors=None, max_waves=None, target=None):
     """dict with mode, target, connectors, geo_lock, blocklists, contact_gate and one entry per wave."""
-    icp = dict(icp or {})
+    from signal_platform.packs import registry
+    icp = registry.apply(icp or {})
     m = mode_of(mode or icp.get("mode"))
     names = [c for c in (connectors or CONNECTORS[m]) if c in (B2B, B2C)] or list(CONNECTORS[m])
     n = waves.total(max_waves if max_waves is not None else icp.get("max_waves"))
@@ -57,7 +58,7 @@ def plan(icp, mode=None, connectors=None, max_waves=None, target=None):
     comp = [str(x).strip().lower() for x in icp.get("competitors") or [] if str(x).strip()]
     out = {"mode": m, "target": tgt, "connectors": names, "total_waves": n,
            "geo_lock": {"country": geo.country(icp), "locations": list(icp.get("target_locations") or []), "places": osm.cities(icp)},
-           "blocklists": {"portals": list(lexicon.PORTALS), "broker_words": list(BROKER_WORDS), "competitors": comp},
+           "blocklists": {"portals": list(dict.fromkeys(list(lexicon.PORTALS) + list((icp.get("_pack") or {}).get("portals") or ()))), "broker_words": list(BROKER_WORDS), "competitors": comp},
            "contact_gate": GATE[m], "waves": []}
     for w in range(n):
         wi = {**icp, **_wave_icp(icp, w)}

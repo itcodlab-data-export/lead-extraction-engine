@@ -31,6 +31,22 @@ class CampaignCreate(Strict):
     target_locations: list[str] = Field(default_factory=list, max_length=30)
     target_lead_count: int | None = Field(default=None, ge=1, le=100000)
     required_contact_fields: list[Literal["email", "phone", "website"]] = Field(default_factory=list, max_length=3)
+    industry_pack: str | None = Field(default=None, max_length=60)
+    sub_niche: str | None = Field(default=None, max_length=60)
+    container_urls: list[str] = Field(default_factory=list, max_length=20)
+    container_rows: list["ContainerRow"] = Field(default_factory=list, max_length=200)
+
+class ContainerRow(Strict):
+    """One buyer comment the owner copied from a PUBLIC page: where it is (url), what it says, and optionally the public name / date / parent."""
+    url: str = Field(min_length=10, max_length=500)
+    text: str = Field(min_length=8, max_length=2000)
+    handle: str | None = Field(default=None, max_length=80)
+    date: str | None = Field(default=None, max_length=40)
+    context: str | None = Field(default=None, max_length=300)
+
+class ContainerIngest(Strict):
+    urls: list[str] = Field(default_factory=list, max_length=20)
+    rows: list[ContainerRow] = Field(default_factory=list, max_length=200)
 
 class PlanRequest(Strict):
     campaign_mode: Literal["B2B", "B2C", "HYBRID"] = "B2B"
@@ -41,6 +57,8 @@ class PlanRequest(Strict):
     competitors: list[str] = Field(default_factory=list, max_length=20)
     target_lead_count: Literal[25, 50, 100, 200, 500, 1000] = 25
     max_waves: int = Field(default=4, ge=1, le=4)
+    industry_pack: str | None = Field(default=None, max_length=60)
+    sub_niche: str | None = Field(default=None, max_length=60)
 
 class ClientCreate(Strict):
     name: str = Field(min_length=1, max_length=200)
@@ -88,3 +106,5 @@ class ConnectorToggle(Strict):
 
 class MetaPage(Strict):
     page_id: str = Field(pattern=r"^\d{5,30}$")
+
+CampaignCreate.model_rebuild()

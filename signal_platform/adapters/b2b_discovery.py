@@ -98,7 +98,8 @@ def _judge(icp, cc, cands, s, ok, seen, cap, workers, feed=None, left=None):
 def fetch(icp, deadline, s=None, workers=14, sink=None, rnd=0, skip=()):
     """Returns intent-verified signal dicts for real buyers (each with a public contact). Never raises; stops at `deadline` (epoch secs).
     With `sink` (a Feed) every accepted signal is also pushed immediately so the runner can save it batch-by-batch."""
-    s, icp = s or http.session(), icp or {}
+    from signal_platform.packs import registry
+    s, icp = s or http.session(), registry.apply(icp or {})                # industry pack: default segments / keywords when the brief has none
     ok = lambda: time.time() < deadline and not (sink and sink.cancel)
     s.deadline, cc = deadline, geo.country(icp)
     cap, sigs, seen = max(60, 3 * int(icp.get("target_lead_count") or 20)), [], (skip if isinstance(skip, set) else set(skip))

@@ -56,7 +56,7 @@ def _comment(prof, post, now, url):
 def judge(prof, post, now=None):
     now = now or dt.datetime.now(dates.UTC)
     url, host = post["url"], platforms.host(post["url"])
-    if any(host == d or host.endswith("." + d) for d in lx.PORTALS): return "portal", None
+    if any(host == d or host.endswith("." + d) for d in lx.PORTALS + tuple(prof.get("portals") or ())): return "portal", None
     if platforms.video_page(url): return "video", None
     if post.get("kind") == "comment": return _comment(prof, post, now, url)
     title, snip = ou.redact(ou.clean(post.get("title"))), ou.redact(ou.clean(post.get("snippet")))

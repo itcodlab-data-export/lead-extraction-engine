@@ -6,7 +6,8 @@ from signal_platform.connectors.b2c_public_intent.profile import NAME
 
 COUNTRY = {"IN": "INDIA", "US": "US"}
 KEYS = ("platform", "public_handle", "post_date", "freshness_badge", "date_confidence", "score", "tier", "signal_reason_type", "pain_or_achievement",
-        "matched_terms", "evidence_snippet", "source_url", "outreach_hook", "buyer_quote", "parent_context", "post_kind", "public_contact_in_post")
+        "matched_terms", "evidence_snippet", "source_url", "outreach_hook", "buyer_quote", "parent_context", "post_kind", "public_contact_in_post",
+        "discovery", "sub_niche")
 
 def _icp_phrase(icp):
     """One of the campaign's own keyword/segment phrases, verbatim, so the runner's generic ICP-relevance filter recognises this

@@ -57,6 +57,8 @@ function Intel({ l }: { l: Lead }) {
       <div className="text-[13px] font-semibold text-ink">Outreach Intelligence — Why This Lead</div>
       {l.platform ? <Row k="Platform" v={<span className="flex items-center gap-2"><Badge tone="outline">{l.platform}</Badge>{l.public_handle ?? "Public Thread Author"}{l.freshness_badge ? <Badge tone="blue">{l.freshness_badge}</Badge> : null}</span>} /> : null}
       <Row k="Signal reason" v={<Badge tone="blue">{l.signal_reason_type}</Badge>} />
+      {l.discovery ? <Row k="Found" v={l.discovery === "CONTAINER" ? "In a link you gave" : "Search"} /> : null}
+      {l.sub_niche ? <Row k="Sub-niche" v={l.sub_niche.replace(/_/g, " ")} /> : null}
       <div><div className="text-[12px] text-ink-3">Pain / Achievement</div><p className="text-[14px] text-ink">{l.pain_or_achievement}</p></div>
       {l.buyer_quote ? (
         <div data-testid="buyer-quote"><div className="text-[12px] text-ink-3">Buyer&apos;s own words</div><p className="text-[14px] text-ink">“{l.buyer_quote}”</p>

@@ -4,7 +4,7 @@ import hashlib
 from urllib.parse import parse_qsl, urlsplit
 
 HOSTS = (("reddit.com", "Reddit"), ("indianrealestateforum.com", "IREF"), ("quora.com", "Quora"), ("x.com", "X"), ("twitter.com", "X"),
-         ("youtube.com", "YouTube"), ("youtu.be", "YouTube"))
+         ("youtube.com", "YouTube"), ("youtu.be", "YouTube"), ("t.me", "Telegram"), ("mouthshut.com", "MouthShut"))
 KEEP = frozenset({"v", "lc", "t", "p", "id", "tid", "threadid", "topic", "q", "showtopic", "thread"})
 ANON = "Public Thread Author"
 
