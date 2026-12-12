@@ -52,11 +52,11 @@ def test_b2b_drop_reasons_are_counted(monkeypatch):
         monkeypatch.setattr(bd.web, "contacts", lambda s, root, g=got: g)
         assert bd._one(None, cand, "IN", ID_ICP, lambda: True, set(), feed) is None
         assert feed.stats["drops"][key] >= 1, key
-    portal = _got(email="info@propx.example.in", website="https://propx.example.in", title="Property in India",
+    portal = _got(email="info@propx.example.com", website="https://propx.example.com", title="Property in India",
                   text="Property in India Buy, sell and rent property. 5000+ new launch projects by top builders in Surat",
                   body="Search new launch projects in Surat by top builders. Post property free. India. Call +919000000001")
     monkeypatch.setattr(bd.web, "contacts", lambda s, root: portal)
-    assert bd._one(None, {**cand, "root": "https://propx.example.in"}, "IN", ID_ICP, lambda: True, set(), feed) is None
+    assert bd._one(None, {**cand, "root": "https://propx.example.com"}, "IN", ID_ICP, lambda: True, set(), feed) is None
     assert sum(feed.stats["drops"].values()) == 4 and set(feed.stats["drops"]) <= set(progress.DROPS)
 
 def test_b2c_drop_reasons_are_counted(monkeypatch):
