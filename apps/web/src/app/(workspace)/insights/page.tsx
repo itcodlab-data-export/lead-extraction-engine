@@ -21,6 +21,11 @@ function toWeekGrid(series: { day: string; accepted: number }[]) {
 
 export default function InsightsPage() {
   const d = useApi(api.insights);
+  const qa = useApi(api.qaMetrics);
+  const qaChecked = qa.data ? qa.data.total - qa.data.leads.unchecked : 0;
+  const qaReasons = qa.data?.reasons.slice(0, 6) ?? [];
+  const qaReasonMax = Math.max(1, ...qaReasons.map((r) => r.n));
+  const learned = qa.data ? Object.values(qa.data.patterns).reduce((s, p) => s + p.auto_active, 0) : 0;
   const series = d.data?.series ?? [];
   const reasons = (d.data?.reasons ?? []).map((r) => ({ reason: (r.reason ?? "other").toLowerCase().replace(/_/g, " "), n: r.n }));
   const stages = d.data?.stages ?? [];
@@ -92,6 +97,27 @@ export default function InsightsPage() {
                 <Progress value={(x.n / dropMax) * 100} />
               </div>
             )) : <p className="text-[14px] text-ink-2">{d.data ? "No finished runs with drops in the last 30 days." : "—"}</p>}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader><div><CardTitle>Quality check</CardTitle><CardDescription>Every saved lead is checked after its run. Marked scrap teaches future runs to skip it.</CardDescription></div></CardHeader>
+          <CardContent className="space-y-4" data-testid="insights-qa">
+            {qa.data ? (
+              <>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  {([["Passed", qa.data.leads.passed], ["Review", qa.data.leads.review], ["Scrap", qa.data.leads.scrap], ["Patterns learned", learned]] as const).map(([k, v]) => (
+                    <div key={k} className="rounded-[12px] border border-hairline bg-surface px-3 py-2">
+                      <div className="text-[12px] text-ink-3">{k}</div><div className="num text-[20px] font-semibold text-ink">{fmtNum(v)}</div>
+                    </div>))}
+                </div>
+                <p className="text-[13px] text-ink-2"><span className="num">{fmtNum(qaChecked)}</span> of <span className="num">{fmtNum(qa.data.total)}</span> leads checked · scrap rate <span className="num">{(qa.data.scrap_rate * 100).toFixed(1)}%</span></p>
+                {qaReasons.map((r) => (
+                  <div key={`${r.status}:${r.reason}`}>
+                    <div className="mb-1 flex justify-between text-[13px]"><span className="text-ink-2">{r.status === "scrap" ? "Scrap" : "Review"} · {r.reason.replace(/^manual:/, "marked ").replace(/_/g, " ")}</span><span className="num text-ink">{fmtNum(r.n)}</span></div>
+                    <Progress value={(r.n / qaReasonMax) * 100} />
+                  </div>))}
+              </>
+            ) : qa.error ? <p className="text-[14px] text-ink-2">Quality numbers are not available yet.</p> : <Skeleton className="h-32" />}
           </CardContent>
         </Card>
         <Card>

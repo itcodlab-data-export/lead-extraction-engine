@@ -12,7 +12,7 @@ REASON = {"SUPPRESSED_DOMAIN": "suppressed_domain", "BLOCKLISTED": "suppressed_d
           "DUPLICATE_SIGNAL": "duplicate", "DUPLICATE_ITEM": "duplicate", "RESIGNAL_DISABLED": "duplicate", "STALE_SIGNAL": "duplicate",
           "RESIGNAL_TOO_SOON": "duplicate", "INDUSTRY_LOCKED": "duplicate", "COMPANY_LOCKED": "duplicate", "NO_CONTACT": "no_contact",
           "MISSING_EMAIL": "no_contact", "MISSING_PHONE": "no_contact", "MISSING_WEBSITE": "no_contact", "NO_IDENTIFIER": "no_contact",
-          "ICP_MISMATCH": "low_score"}            # settlement rejection code -> drop reason (runner + GET /v1/runs fallback)
+          "ICP_MISMATCH": "low_score", "LEARNED_SCRAP": "suppressed_domain"}            # settlement rejection code -> drop reason (runner + GET /v1/runs fallback)
 HB_TTL = 90                                                  # worker heartbeat: missing while the campaign is live = stalled run
 
 def _k(tid, cid): return f"sig:run:{tid}:{cid}"

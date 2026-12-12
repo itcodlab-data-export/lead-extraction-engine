@@ -2,6 +2,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from signal_platform.api import deps, schemas
 from signal_platform.db import session, hmac_keys, journal, retention
+from signal_platform.runtime import qa_learning as ql
 
 router = APIRouter(prefix="/v1/leads")
 SORTS = {"created_at": "ct.created_at", "score": "ct.lead_score", "name": "ct.full_name", "company": "co.name", "stage": "ct.crm_stage", "rating": "ct.rating_stars"}
@@ -9,7 +10,7 @@ SELECT = """SELECT ct.id, ct.full_name, ct.role_title, ct.email_norm AS email, c
                    ct.reaction_tag, ct.rating_stars, ct.not_my_buyer, ct.origin_class, ct.country_code, ct.contacted_at, ct.engaged_at,
                    ct.created_at, ct.industry_id, ct.outreach, co.name AS company, co.root_domain AS domain, cl.name AS client,
                    ct.email_verification_status, ct.icp_fit_score, ct.intent_freshness_score, ct.contactability_score, ct.lead_score,
-                   ct.lead_tier, ct.last_seen_at, cd.campaign_mode AS mode
+                   ct.lead_tier, ct.last_seen_at, ct.qa_status, ct.qa_reason, ct.qa_checked_at, cd.campaign_mode AS mode
             FROM contacts ct LEFT JOIN companies co ON co.id = ct.company_id
             LEFT JOIN LATERAL (SELECT cam.client_id, cam.id AS campaign_id, cam.campaign_mode FROM campaign_deliveries cd
                                 JOIN campaigns cam ON cam.id = cd.campaign_id
@@ -21,9 +22,10 @@ class Filters:
     The SQL expects the aliases ct (contacts), co (companies) and cd (latest delivery lateral with client_id / campaign_mode)."""
     def __init__(self, stage: str | None = None, client: str | None = None, q: str | None = Query(default=None, max_length=100),
                  mode: str | None = Query(default=None, pattern="^(B2B|B2C)$"), tier: str | None = Query(default=None, pattern="^(HOT|WARM)$"),
-                 mx_verified: bool = False, campaign: str | None = Query(default=None, pattern="^[0-9a-fA-F-]{36}$")):
+                 mx_verified: bool = False, campaign: str | None = Query(default=None, pattern="^[0-9a-fA-F-]{36}$"),
+                 qa: str | None = Query(default=None, pattern="^(passed|review|scrap|unchecked|not_scrap)$")):
         self.stage, self.client, self.q, self.mode, self.tier, self.mx_verified = stage, client, q, mode, tier, mx_verified
-        self.campaign = campaign
+        self.campaign, self.qa = campaign, qa
 
     def sql(self):
         where, args = "", []
@@ -33,6 +35,9 @@ class Filters:
         if self.mode: where += " AND cd.campaign_mode = %s"; args.append(self.mode)
         if self.tier: where += " AND ct.lead_tier = %s"; args.append(self.tier)
         if self.mx_verified: where += " AND ct.email_verification_status = 'mx_verified'"
+        if self.qa == "unchecked": where += " AND ct.qa_checked_at IS NULL"
+        elif self.qa == "not_scrap": where += " AND ct.qa_status IS DISTINCT FROM 'scrap'"
+        elif self.qa: where += " AND ct.qa_status = %s"; args.append(self.qa)
         if self.q:
             where += " AND (ct.full_name ILIKE %s OR co.name ILIKE %s OR co.root_domain ILIKE %s OR ct.role_title ILIKE %s)"
             args += [f"%{self.q}%"] * 4
@@ -99,6 +104,25 @@ def not_my_buyer(lid: str, p=Depends(deps.ANY_ROLE), c=Depends(deps.conn)):
         t.execute("UPDATE contacts SET not_my_buyer = true, updated_at = now() WHERE id = %s", (lid,))
         journal.emit_event(t, p.tenant_id, "lead.not_my_buyer", {})
     return {"id": lid, "not_my_buyer": True}
+
+@router.post("/{lid}/mark-scrap")
+def mark_scrap(lid: str, body: schemas.MarkScrap, p=Depends(deps.ANY_ROLE), c=Depends(deps.conn), r=Depends(deps.redis_client)):
+    """Mark Scrap & Learn: the lead is scrapped, and what made it junk (its company domain for a business lead, the public handle for a
+    public-thread lead, plus an optional short phrase the person typed) becomes an active pattern at once, skipped by discovery from the
+    next run on. The answer holds counts and kinds only."""
+    with session.tenant_tx(c, p.tenant_id, p.role) as t:
+        row = _one(t, lid)
+        o = row.get("outreach") or {}
+        t.execute("UPDATE contacts SET qa_status = 'scrap', qa_reason = %s, qa_checked_at = now(), updated_at = now() WHERE id = %s",
+                  (f"manual:{body.reason}", lid))
+        learned = []
+        for kind, value in (("handle", o.get("public_handle")) if o.get("platform") else ("domain", row.get("domain")), ("phrase", body.phrase)):
+            if value and ql.record(t, p.tenant_id, kind, value, source="manual"): learned.append(kind)
+        pats = ql.active(t)
+        journal.emit_event(t, p.tenant_id, "lead.scrapped", {"reason": body.reason, "learned": learned})
+    ql.sync_redis(r, p.tenant_id, pats)
+    return {"id": lid, "qa_status": "scrap", "qa_reason": f"manual:{body.reason}", "learned": learned,
+            "active_patterns": sum(len(v) for v in pats.values())}
 
 @router.post("/{lid}/erase")
 def erase(lid: str, p=Depends(deps.ADMINS), c=Depends(deps.conn)):

@@ -35,11 +35,18 @@ export interface Lead {
   platform: string | null; public_handle: string | null; post_date: string | null; freshness_badge: string | null;
   buyer_quote?: string | null; parent_context?: string | null; public_contact_in_post?: string | null;
   discovery?: "DIRECT" | "CONTAINER" | null; sub_niche?: string | null;
+  qa_status?: "passed" | "review" | "scrap" | null; qa_reason?: string | null; qa_checked_at?: string | null;
   mode?: "B2B" | "B2C" | null; email_verification_status?: "mx_verified" | "phone_only" | "public_thread" | null;
   icp_fit_score?: number | null; intent_freshness_score?: number | null; contactability_score?: number | null;
   lead_score?: number | null; lead_tier?: "HOT" | "WARM" | null; last_seen_at?: string | null;
 }
-export type LeadFilters = { stage?: string; client?: string; mode?: string; tier?: string; mx_verified?: string; q?: string };
+export type LeadFilters = { stage?: string; client?: string; mode?: string; tier?: string; mx_verified?: string; qa?: string; q?: string };
+export type ScrapReason = "broker" | "seller_ad" | "portal" | "off_geo" | "not_a_buyer" | "duplicate" | "spam" | "other";
+export interface QaMetrics {
+  leads: { passed: number; review: number; scrap: number; unchecked: number }; total: number; scrap_rate: number;
+  reasons: { status: "scrap" | "review"; reason: string; n: number }[];
+  patterns: Record<string, { candidate: number; auto_active: number; disabled: number }>; pattern_hits: number;
+}
 export const DROP_LABELS: Record<string, string> = {
   serper_quota: "Search quota", off_geo: "Outside target area", broker_spam: "Broker or portal", directory_domain: "Directory site",
   competitor: "Competitor", suppressed_domain: "Suppressed domain", invalid_mx: "Email domain cannot receive mail", no_contact: "No contact found",
@@ -161,6 +168,9 @@ export const api = {
   patchLead: (id: string, v: Partial<{ crm_stage: Stage; reaction_tag: string; rating_stars: number; won_shield_days: number }>) =>
     req<Lead>(`/v1/leads/${id}`, { method: "PATCH", body: body(v) }),
   notMyBuyer: (id: string) => req(`/v1/leads/${id}/not-my-buyer`, { method: "POST" }),
+  markScrap: (id: string, reason: ScrapReason, phrase?: string) =>
+    req<{ id: string; qa_status: string; learned: string[]; active_patterns: number }>(`/v1/leads/${id}/mark-scrap`, { method: "POST", body: body({ reason, ...(phrase ? { phrase } : {}) }) }),
+  qaMetrics: () => req<QaMetrics>("/v1/qa/metrics"),
   eraseLead: (id: string) => req(`/v1/leads/${id}/erase`, { method: "POST" }),
   exportFile: (kind: "csv" | "xlsx", f: LeadFilters = {}) => req<Blob>(`/v1/exports/leads.${kind}?${qs(f)}`),
   suppressions: () => req<Suppression[]>("/v1/suppressions"),

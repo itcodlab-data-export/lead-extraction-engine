@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { api, type Lead, type Stage } from "@/lib/api";
+import { api, type Lead, type ScrapReason, type Stage } from "@/lib/api";
 import { daysLeft, fmtDate } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -20,6 +20,20 @@ const ORIGIN: Record<string, "blue" | "amber" | "neutral"> = { PUBLIC_SIGNAL: "b
 const VERIFY: Record<string, { label: string; tone: "green" | "blue" | "amber" }> = {
   mx_verified: { label: "MX verified", tone: "green" }, phone_only: { label: "Phone only", tone: "amber" }, public_thread: { label: "Public thread", tone: "blue" },
 };
+
+const QA: Record<string, { label: string; tone: "green" | "amber" | "red" }> = {
+  passed: { label: "Passed", tone: "green" }, review: { label: "Review", tone: "amber" }, scrap: { label: "Scrap", tone: "red" },
+};
+export const SCRAP_REASONS: { value: ScrapReason; label: string }[] = [
+  { value: "not_a_buyer", label: "Not a buyer" }, { value: "broker", label: "Broker or agent" }, { value: "seller_ad", label: "Seller ad" },
+  { value: "portal", label: "Listing portal" }, { value: "off_geo", label: "Wrong area" }, { value: "duplicate", label: "Duplicate" },
+  { value: "spam", label: "Spam" }, { value: "other", label: "Other" },
+];
+
+export function QaBadge({ status }: { status?: string | null }) {
+  const q = status ? QA[status] : undefined;
+  return q ? <Badge tone={q.tone}>{q.label}</Badge> : <span className="text-[12px] text-ink-3">Not checked</span>;
+}
 
 export function TierBadge({ tier }: { tier?: string | null }) {
   return tier ? <Badge tone={tier === "HOT" ? "red" : "amber"}>{tier === "HOT" ? "Hot" : "Warm"}</Badge> : null;
@@ -89,6 +103,18 @@ function Body({ id, onClose, onChanged, isAdmin }: { id: string; onClose: () => 
   const [l, setL] = useState<Lead | null>(null);
   const [confirm, setConfirm] = useState(false);
   const [days, setDays] = useState(120);
+  const [why, setWhy] = useState<ScrapReason>("not_a_buyer");
+  const [phrase, setPhrase] = useState("");
+  const [scrapping, setScrapping] = useState(false);
+  const scrap = async () => {
+    if (!l) return;
+    setScrapping(true);
+    try {
+      const r = await api.markScrap(l.id, why, phrase.trim() || undefined);
+      toast.success(r.learned.length ? `Marked scrap. Future runs skip ${r.learned.length === 1 ? "this pattern" : `these ${r.learned.length} patterns`}.` : "Marked scrap.");
+      setPhrase(""); setL(await api.lead(l.id)); onChanged();
+    } catch { toast.error("Could not mark scrap"); } finally { setScrapping(false); }
+  };
   useEffect(() => { api.lead(id).then(setL).catch(() => toast.error("Could not load lead")); }, [id]);
   const patch = async (v: Parameters<typeof api.patchLead>[1]) => {
     try {
@@ -105,7 +131,7 @@ function Body({ id, onClose, onChanged, isAdmin }: { id: string; onClose: () => 
         {l ? (
           <div className="space-y-6">
             <div className="flex flex-wrap gap-2"><Badge tone={ORIGIN[l.origin_class] ?? "neutral"}>{l.origin_class.replace(/_/g, " ").toLowerCase()}</Badge>
-              {l.not_my_buyer ? <Badge tone="red">not my buyer</Badge> : null}</div>
+              {l.not_my_buyer ? <Badge tone="red">not my buyer</Badge> : null}<QaBadge status={l.qa_status} /></div>
             <Quality l={l} />
             <Intel l={l} />
             <div className="divide-y divide-hairline rounded-[12px] border border-hairline bg-surface px-4">
@@ -125,6 +151,17 @@ function Body({ id, onClose, onChanged, isAdmin }: { id: string; onClose: () => 
             <div className="grid items-end gap-4 sm:grid-cols-2">
               <div><Label>Rating</Label><Stars value={l.rating_stars} onChange={(n) => patch({ rating_stars: n })} /></div>
               <div><Label htmlFor="shield">Won shield days (90-180)</Label><Input id="shield" type="number" min={90} max={180} className="num" value={days} onChange={(e) => setDays(Number(e.target.value))} /></div>
+            </div>
+            <div className="rounded-[12px] border border-hairline bg-surface p-4" data-testid="qa-panel">
+              <div className="text-[13px] font-semibold text-ink">Quality check</div>
+              <p className="mt-1 text-[13px] text-ink-2">{l.qa_reason ? `Result: ${l.qa_reason.replace(/^manual:/, "marked ").replace(/_/g, " ")}.` : "Not checked yet. Leads are checked after each run."}</p>
+              {l.qa_status !== "scrap" ? (
+                <div className="mt-3 grid items-end gap-3 sm:grid-cols-[1fr_1fr_auto]">
+                  <div><Label>Reason</Label><Select ariaLabel="Scrap reason" value={why} onValueChange={(v) => setWhy(v as ScrapReason)} options={SCRAP_REASONS} /></div>
+                  <div><Label htmlFor="scrap-phrase">Phrase to skip (optional)</Label><Input id="scrap-phrase" maxLength={60} placeholder="e.g. plot for sale" value={phrase} onChange={(e) => setPhrase(e.target.value)} /></div>
+                  <Button variant="secondary" size="sm" disabled={scrapping} onClick={scrap}>Mark Scrap &amp; Learn</Button>
+                </div>
+              ) : null}
             </div>
             <div className="flex flex-wrap gap-2 border-t border-hairline pt-4">
               <Button variant="secondary" size="sm" disabled={l.not_my_buyer} onClick={async () => { await api.notMyBuyer(l.id); setL(await api.lead(l.id)); onChanged(); }}>Not my buyer</Button>
