@@ -38,8 +38,11 @@ def _words(texts):
     return [w for t in texts for w in re.findall(r"[A-Za-z0-9]+", t.replace("-", " "))]
 
 def build(icp):
-    """dict: cities, country, corridors, assets, core (asset variants), legal, budget (lo, hi, centre in lakh) or None, offering, label."""
-    icp = icp or {}
+    """dict: cities, country, corridors, assets, core (asset variants), legal, budget (lo, hi, centre in lakh) or None, offering, label, and the
+    industry pack's extra phrases / scopes / portals / local-development words (empty without a pack)."""
+    from signal_platform.packs import registry
+    icp = registry.apply(icp or {})
+    pk = icp.get("_pack") or {}
     cities = _cities(icp)
     texts, off = _texts(icp)
     cap = {w.lower() for w in _words(texts) if (w[0].isupper() and w[1:].islower()) or w.isupper()}
@@ -55,4 +58,6 @@ def build(icp):
     c = sorted(amounts)[len(amounts) // 2] if amounts else None
     budget = (round(c * 0.6, 1), round(c * 1.4, 1), c) if c else None
     return {"cities": cities, "country": geo.country(icp), "corridors": corridors, "assets": assets, "core": core, "legal": legal, "budget": budget,
-            "offering": re.sub(r"\s+", " ", off).strip(" ,.-")[:90], "label": (cities or [""])[0].title()}
+            "offering": re.sub(r"\s+", " ", off).strip(" ,.-")[:90], "label": (cities or [""])[0].title(),
+            "phrases": list(pk.get("phrases") or ()), "scopes": list(pk.get("scopes") or ()), "portals": list(pk.get("portals") or ()),
+            "dev": list(pk.get("dev") or ()), "sub_niche": pk.get("sub_niche")}

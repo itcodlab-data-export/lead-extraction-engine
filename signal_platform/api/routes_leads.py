@@ -50,7 +50,8 @@ def list_(f: Filters = Depends(), sort: str = "created_at", order: str = "desc",
     return {"total": total, "page": page, "size": size, "items": [_flat(r) for r in rows]}
 
 OUT_KEYS = ("signal_reason_type", "pain_or_achievement", "matched_terms", "evidence_snippet", "source_url", "outreach_hook",
-            "platform", "public_handle", "post_date", "freshness_badge", "buyer_quote", "parent_context", "public_contact_in_post")
+            "platform", "public_handle", "post_date", "freshness_badge", "buyer_quote", "parent_context", "public_contact_in_post",
+            "discovery", "sub_niche")
 
 def _flat(r):
     """Lead row + the six Outreach Intelligence fields as top-level keys (None / [] when a lead has none)."""

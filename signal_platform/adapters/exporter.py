@@ -4,7 +4,7 @@ import csv, io
 from openpyxl import Workbook
 
 OUT = ["signal_reason_type", "pain_or_achievement", "matched_terms", "evidence_snippet", "source_url", "outreach_hook", "platform",
-       "public_handle", "post_date", "freshness_badge", "buyer_quote", "parent_context", "public_contact_in_post"]
+       "public_handle", "post_date", "freshness_badge", "buyer_quote", "parent_context", "public_contact_in_post", "discovery", "sub_niche"]
 QUALITY = ["email_verification_status", "icp_fit_score", "intent_freshness_score", "contactability_score", "lead_score", "lead_tier", "last_seen_at"]
 COLUMNS = ["contact_id", "full_name", "role_title", "company", "domain", "email", "phone", "profile_url", "crm_stage",
            "rating_stars", "origin_class", "country_code", "created_at", *OUT, *QUALITY]

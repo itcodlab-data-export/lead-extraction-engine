@@ -7,7 +7,8 @@ INDIA_SUBS = ("IndianRealEstate", "IndiaInvestments", "personalfinanceindia", "i
 def scopes(prof):
     s = ["site:reddit.com"] + [f"site:reddit.com/r/{c.replace(' ', '')}" for c in prof["cities"][:1]]
     if prof["country"] == "IN": s += [f"site:reddit.com/r/{r}" for r in INDIA_SUBS] + ["site:indianrealestateforum.com"]
-    return s + ["site:quora.com", "site:x.com", "site:youtube.com", ""]
+    s += ["site:quora.com", "site:x.com", "site:youtube.com"]
+    return list(dict.fromkeys(s + list(prof.get("scopes") or ()))) + [""]
 
 def budgets(prof):
     if not prof["budget"]: return [""]
@@ -17,7 +18,7 @@ def budgets(prof):
 def build(prof, rnd=0, cap=60):
     """[(query, scope)] - unique, deterministic, window `rnd` of the combination space."""
     S = scopes(prof)
-    P = list(PHRASES) + [t.upper() for t in prof["legal"]] + (["sanctioned"] if prof["legal"] else [])
+    P = list(PHRASES) + list(prof.get("phrases") or ()) + [t.upper() for t in prof["legal"]] + (["sanctioned"] if prof["legal"] else [])
     PL = (prof["cities"][:1] + prof["corridors"]) or [""]
     B, asset = budgets(prof), (prof["assets"] or [""])[0]
     out, seen, i = [], set(), rnd * cap

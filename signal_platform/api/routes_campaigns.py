@@ -4,6 +4,8 @@ from fastapi import APIRouter, Depends, Header, HTTPException
 from signal_platform.api import deps, schemas, preflight
 from signal_platform.db import session, credits, state_machine as sm, idempotency, journal
 from signal_platform.runtime import campaign_planner
+from signal_platform.packs import registry as packs
+from signal_platform.connectors.b2c_public_intent import containers
 
 router = APIRouter(prefix="/v1/campaigns")
 COLS = """id, name, state, fencing_token, campaign_mode, country_code, state_slug, city_slug, max_signal_age_days, exclusivity_days,
@@ -29,6 +31,11 @@ def _counts(t, cid):
 
 MODE = {"B2B": "b2b", "B2C": "b2c_public_intent", "HYBRID": "hybrid"}   # HYBRID is stored as B2B; each B2C lead settles as B2C
 
+@router.get("/packs")
+def pack_options(p=Depends(deps.ANY_ROLE)):
+    """Industry packs + sub-niches for the campaign builder (static vocabulary, no tenant data)."""
+    return {"packs": packs.options()}
+
 @router.post("/plan")
 def plan(body: schemas.PlanRequest, p=Depends(deps.ANY_ROLE)):
     """Preview the wave plan for a brief (deterministic, no network, no credits)."""
@@ -46,7 +53,10 @@ def create(body: schemas.CampaignCreate, p=Depends(deps.ADMINS), c=Depends(deps.
         icp = {"target_buyer_segments": body.target_buyer_segments, "target_keywords": body.target_keywords,
                "target_locations": body.target_locations, "target_lead_count": body.target_lead_count,
                "required_contact_fields": body.required_contact_fields, "client_offering": body.client_offering,
-               "mode": MODE[body.campaign_mode], "max_waves": body.max_waves, "competitors": body.competitors}
+               "mode": MODE[body.campaign_mode], "max_waves": body.max_waves, "competitors": body.competitors,
+               **({"industry_pack": body.industry_pack, "sub_niche": body.sub_niche} if body.industry_pack else {}),
+               **({"container_urls": containers.clean_urls(body.container_urls)} if body.container_urls else {}),
+               **({"container_rows": containers.clean_rows([r.model_dump() for r in body.container_rows])} if body.container_rows else {})}
         cid = t.execute("""INSERT INTO campaigns (tenant_id, name, industry_id, campaign_mode, country_code, state_slug, city_slug,
                            max_signal_age_days, exclusivity_days, allow_resignal, recipe, client_id, icp)
                            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s::jsonb) RETURNING id""",
@@ -89,6 +99,26 @@ def get(cid: str, p=Depends(deps.ANY_ROLE), c=Depends(deps.conn)):
 PLANS = {"pause": {"RUNNING": ["PAUSE_REQUESTED"], "QUEUED": ["PAUSED"]},
          "resume": {"PAUSED": ["VALIDATING", "RESERVED", "QUEUED"]},
          "cancel": {s: ["CANCELLED"] for s in ("CREATED", "VALIDATING", "RESERVED", "QUEUED", "PAUSED", "NEEDS_REVIEW")}}
+
+INGEST_STATES = ("QUEUED", "PAUSED")
+
+@router.post("/{cid}/ingest-containers")
+def ingest_containers(cid: str, body: schemas.ContainerIngest, p=Depends(deps.ADMINS), c=Depends(deps.conn)):
+    """Add public container URLs (YouTube video / Reddit thread / Telegram t.me) and pasted public comment rows to a QUEUED or PAUSED campaign.
+    The next run burst reads them first and passes every item through the same buyer filter; nothing is saved as a lead here."""
+    urls = containers.clean_urls(body.urls)
+    rows = containers.clean_rows([r.model_dump() for r in body.rows])
+    if len(urls) != len(body.urls): raise HTTPException(422, {"preflight": ["only public https YouTube video, Reddit thread or Telegram t.me links"]})
+    with session.tenant_tx(c, p.tenant_id, p.role) as t:
+        r = _get(t, cid)
+        if r["state"] not in INGEST_STATES: raise HTTPException(409, f"containers can be added to a queued or paused campaign, not {r['state']}")
+        icp = dict(r["icp"] or {})
+        icp["container_urls"] = containers.clean_urls(list(icp.get("container_urls") or []) + urls)
+        icp["container_rows"] = containers.clean_rows(list(icp.get("container_rows") or []) + rows)
+        t.execute("UPDATE campaigns SET icp = %s::jsonb, updated_at = now() WHERE id = %s", (json.dumps(icp), cid))
+        journal.emit_event(t, p.tenant_id, "campaign.containers", {"urls": len(urls), "rows": len(rows)}, cid)
+        return {"id": cid, "state": r["state"], "container_urls": len(icp["container_urls"]), "container_rows": len(icp["container_rows"]),
+                "dropped_rows": len(body.rows) - len(rows)}
 
 @router.post("/{cid}/{action}")
 def act(cid: str, action: str, p=Depends(deps.ADMINS), c=Depends(deps.conn)):

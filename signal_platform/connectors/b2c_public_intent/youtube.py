@@ -53,7 +53,8 @@ def search_queries(prof, rnd, n=2):
     """`n` searches for this burst, rotating over (asset + place) and (place + local-development phrase) pairs."""
     asset, places = (prof["assets"] or [""])[0], (prof["cities"][:1] + prof["corridors"]) or [""]
     city = (prof["cities"] or [""])[0]
-    pool = [f"{asset} {p}".strip() for p in places] + [" ".join(dict.fromkeys(f"{city} {p} {d}".split())) for p in places for d in DEV]
+    dev = list(dict.fromkeys(list(prof.get("dev") or ()) + list(DEV)))
+    pool = [f"{asset} {p}".strip() for p in places] + [" ".join(dict.fromkeys(f"{city} {p} {d}".split())) for p in places for d in dev]
     return [pool[(rnd * n + i) % len(pool)] for i in range(min(n, len(pool)))]
 
 def collect(s, prof, rnd, ok, videos=6, pages=2, searches=2):
@@ -77,4 +78,22 @@ def collect(s, prof, rnd, ok, videos=6, pages=2, searches=2):
             if c != 200: break
             out += parse_comments(d, v); tok = d.get("nextPageToken")
             if not tok: break
+    return 200, out
+
+def video_comments(s, vid, ok, pages=4):
+    """(status, posts) for ONE public video the campaign owner named (container ingestion): its title as parent context, then up to `pages`
+    comment pages. (None, []) without a key or a valid id."""
+    if not key() or not vid: return None, []
+    code, data = _get(s, "videos", part="snippet", id=vid)
+    items = (data or {}).get("items") or []
+    if code != 200 or not items: return code or 0, []
+    sn = (items[0] or {}).get("snippet") or {}
+    v = {"id": vid, "title": ou.clean(sn.get("title"))[:140], "channel": sn.get("channelId") or ""}
+    out, tok = [], None
+    for _ in range(pages):
+        if not ok(): break
+        c, d = _get(s, "commentThreads", part="snippet", videoId=vid, maxResults=100, order="time", textFormat="plainText", **({"pageToken": tok} if tok else {}))
+        if c != 200: break
+        out += parse_comments(d, v); tok = d.get("nextPageToken")
+        if not tok: break
     return 200, out

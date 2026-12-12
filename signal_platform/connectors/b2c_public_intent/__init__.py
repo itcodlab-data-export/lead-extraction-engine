@@ -6,7 +6,7 @@ import collections, datetime as dt, logging, time
 from concurrent.futures import ThreadPoolExecutor
 from signal_platform.adapters import b2b_http as http
 from signal_platform.adapters import provider_waterfall as pw, search_quota as quota
-from signal_platform.connectors.b2c_public_intent import classify, dates, engines, extra_search, news, platforms, profile, queries, reddit, serper, signal, youtube
+from signal_platform.connectors.b2c_public_intent import classify, containers, dates, engines, extra_search, news, platforms, profile, queries, reddit, serper, signal, youtube
 from signal_platform.connectors.b2c_public_intent.profile import NAME
 
 log = logging.getLogger("signal.b2c")
@@ -79,7 +79,13 @@ def fetch(icp, deadline, s=None, workers=10, sink=None, rnd=0, skip=()):
     try:
         if not serper.key(): log.warning("SERPER_API_KEY_MISSING: b2c_public_intent uses public feeds only")
         if sink: sink.stats["stage"] = "Filtering Geo & Directories"
-        posts = sorted(_collect(s, prof, prof["country"], rnd, ok, workers, sink, set(icp.get("_providers") or ())), key=lambda p: _age(p, now))
+        boxed = []
+        if rnd == 0 and (icp.get("container_urls") or icp.get("container_rows")):     # owner-given containers: first burst of the run only
+            cst, boxed = containers.collect(s, prof, icp, ok)
+            if sink:
+                wf = sink.stats.setdefault("waterfall", {})
+                for k, v in cst.items(): wf[f"container_{k}"] = {"calls": v["calls"], "posts": v["posts"], "fails": int(v["last"] not in (200, None)), "last": v["last"]}
+        posts = boxed + sorted(_collect(s, prof, prof["country"], rnd, ok, workers, sink, set(icp.get("_providers") or ())), key=lambda p: _age(p, now))
         if sink: sink.stats.update(candidates=len(posts), stage="Scoring Intent & Saving")
         for p in posts:
             if not ok() or len(sigs) >= cap: break
@@ -92,6 +98,7 @@ def fetch(icp, deadline, s=None, workers=10, sink=None, rnd=0, skip=()):
                 sink.stats["crawled"] += 1; sink.stats["contacts"] += why not in HARD; sink.stats["filtered_out"] += why != "ok"
                 if why in DROP_MAP and "drops" in sink.stats: sink.stats["drops"][DROP_MAP[why]] += 1
             if lead:
+                lead["discovery"], lead["sub_niche"] = p.get("discovery") or "DIRECT", prof.get("sub_niche")
                 sigs.append(signal.build(prof, lead, icp))
                 if sink: sink.put(sigs[-1])
     except Exception as e:

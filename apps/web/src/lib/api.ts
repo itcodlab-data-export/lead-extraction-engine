@@ -23,6 +23,7 @@ export interface Campaign {
   accepted: number; rejected: number; dlq: number; created_at: string;
   hold?: { reserved_amount: number; consumed_amount: number; status: string } | null;
 }
+export interface IndustryPack { pack: string; label: string; country: string; sub_niches: { key: string; label: string; mode: "B2B" | "B2C" }[] }
 export interface Lead {
   id: string; full_name: string | null; role_title: string | null; email: string | null; phone: string | null; profile_url: string | null;
   crm_stage: Stage; reaction_tag: string | null; rating_stars: number | null; not_my_buyer: boolean; origin_class: string;
@@ -33,6 +34,7 @@ export interface Lead {
   source_url: string | null; outreach_hook: string | null;
   platform: string | null; public_handle: string | null; post_date: string | null; freshness_badge: string | null;
   buyer_quote?: string | null; parent_context?: string | null; public_contact_in_post?: string | null;
+  discovery?: "DIRECT" | "CONTAINER" | null; sub_niche?: string | null;
   mode?: "B2B" | "B2C" | null; email_verification_status?: "mx_verified" | "phone_only" | "public_thread" | null;
   icp_fit_score?: number | null; intent_freshness_score?: number | null; contactability_score?: number | null;
   lead_score?: number | null; lead_tier?: "HOT" | "WARM" | null; last_seen_at?: string | null;
@@ -144,6 +146,9 @@ export const api = {
   connectors: () => req<Connector[]>("/v1/connectors"),
   toggleConnector: (name: string, enabled: boolean) => req(`/v1/connectors/${name}`, { method: "PUT", body: body({ enabled }) }),
   campaigns: () => req<Campaign[]>("/v1/campaigns"),
+  packs: () => req<{ packs: IndustryPack[] }>("/v1/campaigns/packs"),
+  ingestContainers: (id: string, v: { urls: string[] }) =>
+    req<{ container_urls: number; container_rows: number; dropped_rows: number }>(`/v1/campaigns/${id}/ingest-containers`, { method: "POST", body: body(v) }),
   campaign: (id: string) => req<Campaign>(`/v1/campaigns/${id}`),
   createCampaign: (v: Record<string, unknown>, key: string) =>
     req<{ id: string; state: string }>("/v1/campaigns", { method: "POST", body: body(v), headers: { "Idempotency-Key": key } }),

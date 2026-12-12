@@ -27,6 +27,23 @@ export function CampaignBuilder({ open, onOpenChange, connectors, industry, onCr
   const [f, setF] = useState({ name: "", credits: 100, mode: "B2B" as Mode, waves: "4", country: "ANY", state: "", city: "", age: 30, picks: [] as string[] });
   const [icp, setIcp] = useState<IcpForm>(emptyIcp());
   const clients = useApi(api.clients);
+  const packs = useApi(api.packs);
+  const [pack, setPack] = useState({ pack: "NONE", sub: "", urls: "" });
+  const packDef = packs.data?.packs.find((p) => p.pack === pack.pack);
+  const choosePack = (v: string) => {
+    const def = packs.data?.packs.find((p) => p.pack === v);
+    const sub = def?.sub_niches[0];
+    setPack({ ...pack, pack: v, sub: sub?.key ?? "" });
+    if (def) setF({ ...f, country: def.country, mode: sub?.mode ?? f.mode });
+    if (sub?.mode === "B2C") setIcp({ ...icp, wantEmail: false, wantPhone: false, wantWebsite: false });
+  };
+  const chooseSub = (v: string) => {
+    setPack({ ...pack, sub: v });
+    const m = packDef?.sub_niches.find((x) => x.key === v)?.mode;
+    if (m) setF({ ...f, mode: m });
+    if (m === "B2C") setIcp({ ...icp, wantEmail: false, wantPhone: false, wantWebsite: false });
+  };
+  const containerUrls = pack.urls.split(/\s+/).map((u) => u.trim()).filter(Boolean);
   const [problems, setProblems] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const toggle = (n: string) => setF({ ...f, picks: f.picks.includes(n) ? f.picks.filter((x) => x !== n) : [...f.picks, n] });
@@ -35,7 +52,9 @@ export function CampaignBuilder({ open, onOpenChange, connectors, industry, onCr
     try {
       await api.createCampaign({ name: f.name, connectors: f.picks, credits: f.credits, campaign_mode: f.mode, max_waves: Number(f.waves),
         country_code: f.country === "ANY" ? null : f.country, state_slug: f.state || null, city_slug: f.city || null, max_signal_age_days: f.age,
-        ...icpPayload(icp) },
+        ...icpPayload(icp),
+        ...(packDef ? { industry_pack: packDef.pack, sub_niche: pack.sub || undefined } : {}),
+        ...(containerUrls.length ? { container_urls: containerUrls.slice(0, 20) } : {}) },
         `ui-${crypto.randomUUID()}`);
       toast.success("Campaign queued"); onOpenChange(false); onCreated(); clients.reload();
     } catch (e) {
@@ -48,6 +67,21 @@ export function CampaignBuilder({ open, onOpenChange, connectors, industry, onCr
       <DialogContent title="New campaign" description="Pre-flight checks credits, quotas and sources before anything is reserved." className="max-w-[560px]">
         <div className="space-y-4">
           <ClientIcpSection clients={clients.data ?? []} f={icp} setF={setIcp} />
+          <div className="grid gap-3 sm:grid-cols-2" data-testid="industry-pack">
+            <div><Label>Industry pack</Label><Select ariaLabel="Industry pack" value={pack.pack} onValueChange={choosePack}
+              options={[{ value: "NONE", label: "No pack" }, ...(packs.data?.packs ?? []).map((p) => ({ value: p.pack, label: p.label }))]} /></div>
+            <div><Label>Sub-niche</Label>{packDef ? <Select ariaLabel="Sub-niche" value={pack.sub} onValueChange={chooseSub}
+              options={packDef.sub_niches.map((x) => ({ value: x.key, label: `${x.label} · ${x.mode}` }))} />
+              : <div className="flex h-10 items-center rounded-[12px] border border-hairline bg-canvas px-3 text-[14px] text-ink-3">Pick a pack first</div>}</div>
+          </div>
+          {f.mode !== "B2B" ? (
+            <div><Label htmlFor="containers">Known buyer places (optional)</Label>
+              <textarea id="containers" rows={3} value={pack.urls} onChange={(e) => setPack({ ...pack, urls: e.target.value })}
+                placeholder="One public link per line: a YouTube video, a Reddit thread or a t.me channel"
+                className="glass-tile w-full resize-y px-3 py-2 text-[14px] text-ink placeholder:text-ink-3 focus:border-primary focus:outline-none focus:ring-4 focus:ring-[#0071E3]/10" />
+              <p className="mt-1 text-[12px] text-ink-3"><span className="num">{Math.min(containerUrls.length, 20)}</span> of 20 links. Read first, through the same buyer filter as everything else.</p>
+            </div>
+          ) : null}
           <div><Label htmlFor="cname">Name</Label><Input id="cname" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Q1 performance marketers" /></div>
           <div className="grid grid-cols-2 gap-3">
             <div><Label>Industry cluster</Label><div className="flex h-10 items-center rounded-[12px] border border-hairline bg-canvas px-3 text-[14px] text-ink-2">{industry?.replace(/_/g, " ") ?? "—"}</div></div>

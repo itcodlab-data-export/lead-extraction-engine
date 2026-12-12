@@ -7,6 +7,7 @@ import os, queue, threading, time
 from signal_platform.db import session, state_machine as sm, credits, journal, settle
 from signal_platform.runtime import leases, icp, reaper, progress, search_status, waves, campaign_planner
 from signal_platform.security import source_registry as reg
+from signal_platform.packs import registry as packs
 from signal_platform.adapters import legacy_sources as ls, b2b_discovery, provider_pool as kp, search_quota as quota
 
 MAX_SEC = int(os.environ.get("SIGNAL_RUN_MAX_SEC", "1500"))
@@ -129,7 +130,7 @@ def run_campaign(conn, tid, cid, token, worker_id="w1", redis=None):
         if hold is None:
             with session.tenant_tx(conn, tid, "SYSTEM") as c: sm.transition(c, cid, token, "RUNNING", "FAILED")
             return "FAILED"
-        i = row["icp"] or {}
+        i = packs.apply(row["icp"] or {})                       # industry pack defaults (keywords / segments / country) before matching
         names = (row["recipe"] or {}).get("connectors", [])
         need, match = set(i.get("required_contact_fields") or []), icp.build(i)
         tgt = min(int(i.get("target_lead_count") or hold["reserved_amount"]), hold["reserved_amount"])

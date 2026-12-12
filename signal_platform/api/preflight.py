@@ -1,6 +1,8 @@
 """Pre-flight validator (SIG-05): credits, quotas, recipe (connectors) and credentials are checked BEFORE a campaign is
 created, and every failure is reported together so the user can fix all of them at once."""
 from signal_platform.security import source_registry
+from signal_platform.packs import registry
+from signal_platform.connectors.b2c_public_intent import containers
 
 def check(c, tenant_id, body):
     """Inside a tenant transaction. Returns a list of problems (empty = ok). No writes."""
@@ -16,6 +18,9 @@ def check(c, tenant_id, body):
                        (tenant_id,)).fetchone()["n"]
     if active >= q["max_concurrent_campaigns"]: problems.append("max concurrent campaigns reached")
     if len(set(body.connectors)) != len(body.connectors): problems.append("duplicate connectors")
+    if not registry.valid(getattr(body, "industry_pack", None), getattr(body, "sub_niche", None)): problems.append("unknown industry pack / sub-niche")
+    bad = [u for u in getattr(body, "container_urls", None) or [] if not containers.kind(u)]
+    if bad: problems.append(f"{len(bad)} container URL(s) are not a public YouTube video, Reddit thread or Telegram t.me link")
     for name in body.connectors:
         if name not in source_registry.REGISTRY:
             problems.append(f"unknown connector: {name}"); continue
