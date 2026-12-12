@@ -104,6 +104,7 @@ def test_serper_402_fails_over_to_ddg_and_records_provider_stats(monkeypatch):
     ddg = ('<div class="result"><a class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fwww.reddit.com%2Fr%2Fnagpur%2Fcomments%2Fw1%2Fplot%2F">'
            'Looking for plot near Besa Nagpur 25 lakh</a><a class="result__snippet">2 days ago — I am planning to buy a plot near Besa, budget 25 lakh. Suggest?</a></div>')
     monkeypatch.setattr(http, "get_text", lambda s, url, **kw: ddg if "duckduckgo.com/html" in url else "")
+    monkeypatch.setattr(http, "request_status", lambda s, m, url, **kw: (200, ddg) if "duckduckgo.com/html" in url else (404, ""))   # M25: real statuses
     feed = Feed()
     b2c.fetch({**ICP, "_providers": ["serper", "ddg"]}, time.time() + 20, sink=feed)
     st = feed.stats["waterfall"]

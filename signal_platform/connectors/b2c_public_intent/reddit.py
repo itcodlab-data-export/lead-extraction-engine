@@ -77,29 +77,48 @@ def parse_comments(txt, post_title=""):
                     "pinned": bool(d.get("stickied")) or d.get("distinguished") in ("moderator", "admin")})
     return out
 
-def comments(s, posts, ok, limit=4):
-    """Comments under the first `limit` Reddit threads found this burst (one public JSON request per thread)."""
-    out = []
+def comments_status(s, posts, ok, limit=4):
+    """(status, comments) under the first `limit` Reddit threads found this burst (one public JSON request per thread); status as collect_status."""
+    out, last, answered, refused = [], None, False, 0
     for p in [p for p in posts if "/comments/" in p.get("url", "") and "reddit.com" in p.get("url", "") and p.get("kind") != "comment"][:limit]:
-        if not ok(): break
+        if not ok() or refused >= GIVE_UP: break
         base = p["url"].split("?")[0].rstrip("/")
-        out += parse_comments(http.get_text(s, base + ".json?limit=40&sort=new&raw_json=1", headers={"User-Agent": UA, "Accept": "application/json"}, timeout=6),
-                              p.get("title", ""))
-    return out
+        last, txt = http.request_status(s, "GET", base + ".json?limit=40&sort=new&raw_json=1", headers={"User-Agent": UA, "Accept": "application/json"}, timeout=6)
+        if last == 200: out += parse_comments(txt, p.get("title", ""))
+        answered |= last == 200
+        refused = refused + 1 if last in BLOCKED else 0
+    return (200 if answered else last), out
+
+def comments(s, posts, ok, limit=4):
+    return comments_status(s, posts, ok, limit)[1]
+
+BLOCKED = frozenset({0, 403, 429})
+GIVE_UP = 2                                       # consecutive refusals (cloud IP blocked / rate limited) before this round stops asking
+
+def _search_status(s, sub, q):
+    code, txt = http.request_status(s, "GET", JSON.format(sub=quote(sub), q=quote(q)), headers={"User-Agent": UA, "Accept": "application/json"}, timeout=6)
+    posts = parse_json(txt) if code == 200 else []
+    if posts or code in BLOCKED: return code, posts
+    code, txt = http.request_status(s, "GET", RSS.format(sub=quote(sub), q=quote(q)), headers={"User-Agent": UA, "Accept": "application/atom+xml"}, timeout=6)
+    return code, parse(txt) if code == 200 else []
 
 def _search(s, sub, q):
-    posts = parse_json(http.get_text(s, JSON.format(sub=quote(sub), q=quote(q)), headers={"User-Agent": UA, "Accept": "application/json"}, timeout=6))
-    return posts or parse(http.get_text(s, RSS.format(sub=quote(sub), q=quote(q)), headers={"User-Agent": UA, "Accept": "application/atom+xml"}, timeout=6))
+    return _search_status(s, sub, q)[1]
 
-def collect(s, prof, rnd, ok, limit=12):
-    """Search a few communities for the asset near the campaign's places; at most `limit` requests per round."""
+def collect_status(s, prof, rnd, ok, limit=12):
+    """(status, posts): search a few communities for the asset near the campaign's places, at most `limit` requests per round. Status is 200 when
+    any request answered, else the last refusal (403 / 429 / 0) so the UI shows that Reddit blocked this server instead of '200, 0 posts'."""
     subs = [c.replace(" ", "") for c in prof["cities"][:1]] + (list(NATIONAL) if prof["country"] == "IN" else [])
     places = (prof["cities"][:1] + prof["corridors"]) or [""]
     asset = (prof["assets"] or [""])[0]
-    out, n = [], 0
+    out, last, answered, refused = [], None, False, 0
     for i in range(limit):
-        if not ok(): break
-        sub, place = subs[i % len(subs)] if subs else "", places[(i + rnd * 3) % len(places)]
-        if not sub: break
-        out += _search(s, sub, f"{asset} {place}".strip()); n += 1
-    return out
+        if not ok() or not subs or refused >= GIVE_UP: break
+        sub, place = subs[i % len(subs)], places[(i + rnd * 3) % len(places)]
+        last, got = _search_status(s, sub, f"{asset} {place}".strip())
+        out += got; answered |= last == 200
+        refused = refused + 1 if last in BLOCKED else 0
+    return (200 if answered else last), out
+
+def collect(s, prof, rnd, ok, limit=12):
+    return collect_status(s, prof, rnd, ok, limit)[1]

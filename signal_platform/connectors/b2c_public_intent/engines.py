@@ -44,9 +44,16 @@ def parse_html(page):
         out.append(_post(url, a.get_text(" ", strip=True), text[m.end():] if m else text, dates.parse(m.group(1)) if m else None))
     return out
 
+def search_status(s, q, cc):
+    """(status, posts) for one query: the REAL http status (0 = timeout / refused / breaker open), so the waterfall can mark a blocked engine down
+    instead of counting it as a 200 with no posts."""
+    code = 0
+    for kind, url in urls(q, cc):
+        code, txt = http.request_status(s, "GET", url)
+        posts = (parse_rss if kind == "rss" else parse_html)(txt) if code == 200 else []
+        if posts: return code, posts
+    return code, []
+
 def search_posts(s, q, cc):
     """Posts for one query from the first engine that answers; [] when every engine fails or shows a challenge page."""
-    for kind, url in urls(q, cc):
-        posts = (parse_rss if kind == "rss" else parse_html)(http.get_text(s, url))
-        if posts: return posts
-    return []
+    return search_status(s, q, cc)[1]

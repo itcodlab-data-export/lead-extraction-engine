@@ -1,4 +1,4 @@
-"""Multi-wave campaign runs (Slice W1). A campaign asks for a target (25 / 50 / 100 / 200 leads) and runs up to 4 waves:
+"""Multi-wave campaign runs (Slice W1, scale S1). A campaign asks for a target (25 / 50 / 100 / 200 / 500 / 1000 leads) and runs up to 4 waves:
 1 precision (exact brief), 2 expansion (wider query window + nearby localities), 3 secondary Rs 0 providers (news / OSM / public
 forums), 4 sweep (every provider, widest window). Each wave is a series of bounded bursts (45-60 s each); after every burst the
 run writes a checkpoint (Neon row + tiny Redis mirror with counters only, zero PII) so a restarted worker resumes the same wave.
@@ -7,8 +7,9 @@ import json, os, time
 
 NAMES = ("precision", "expansion", "secondary", "sweep")
 STOP = ("target_reached", "supply_exhausted", "budget_cap")
-TARGETS = (25, 50, 100, 200)
+TARGETS = (25, 50, 100, 200, 500, 1000)
 SEEN_CAP = 3000                                   # per-connector cursor kept for resume (oldest dropped first)
+PENDING_CAP = 400                                 # found-but-not-yet-read sites carried to the next burst (root / city / link only)
 MIRROR_TTL = 6 * 3600
 
 def _clamp(v, lo, hi, default):
@@ -17,6 +18,15 @@ def _clamp(v, lo, hi, default):
 
 BURST_SEC = _clamp(os.environ.get("SIGNAL_WAVE_BURST_SEC"), 45, 60, 55)
 BURSTS = _clamp(os.environ.get("SIGNAL_WAVE_BURSTS"), 1, 6, 3)
+
+def bursts(target):
+    """Bursts per wave: big targets (500 / 1000) get twice the bursts so the run keeps seeking until the target or supply runs out."""
+    return min(6, BURSTS * 2) if int(target or 0) > 200 else BURSTS
+
+def run_seconds(target, base):
+    """Run budget: `base` (SIGNAL_RUN_MAX_SEC) up to 200 leads; 500 -> 2x, 1000 -> 3x, capped at 1 hour."""
+    t = int(target or 0)
+    return min(3600, base * (3 if t > 500 else 2 if t > 200 else 1))
 
 def total(max_waves):
     """Waves this campaign may use: 1..4, default 4."""
@@ -36,6 +46,13 @@ def fresh(total_waves):
 
 def remember(cp, name, seen):
     cp["cursor_state"].setdefault("seen", {})[name] = sorted(seen)[-SEEN_CAP:] if not isinstance(seen, list) else seen[-SEEN_CAP:]
+
+def set_pending(cp, name, cands):
+    keep = [{k: str(c.get(k) or "")[:300] for k in ("root", "city", "link")} for c in (cands or []) if isinstance(c, dict) and c.get("root")]
+    cp["cursor_state"].setdefault("pending", {})[name] = keep[:PENDING_CAP]
+
+def pending_for(cp, name):
+    return list((cp.get("cursor_state") or {}).get("pending", {}).get(name) or [])
 
 def seen_for(cp, name):
     return set((cp.get("cursor_state") or {}).get("seen", {}).get(name) or ())

@@ -18,9 +18,19 @@ DROP_MAP = {"portal": "broker_spam", "video": "broker_spam", "uploader": "broker
 def _age(p, now):
     return dates.age_days(p["date"], now) if p.get("date") else (p["cap_days"] * 0.6 if p.get("cap_days") else 400.0)
 
+FREE_MIN = 30                                            # below this many Serper posts the free / keyed search tier also runs
+
+def _search_tier(s, cc, use):
+    """Free / free-tier search providers, keyed ones first (SearXNG self-hosted, Tavily, Brave via key pools), then DuckDuckGo HTML. All get the
+    same site:reddit.com / quora / forum scoped queries, so Reddit threads are still found when Reddit blocks this server's IP."""
+    if not use("ddg"): return []
+    return [("searxng", extra_search.searxng(s)), ("tavily", extra_search.tavily(s)), ("brave", extra_search.brave(s)),
+            ("ddg", lambda q: engines.search_status(s, q, cc))]
+
 def _collect(s, prof, cc, rnd, ok, workers, sink, allow=()):
-    """Waterfall: Serper (freshest tier first) -> DuckDuckGo -> Brave / Tavily (only with a key) -> Google News RSS; then the community miners
-    (Reddit threads + their comments, YouTube comments via the official API when a key exists). 402 / 429 / timeout moves to the next provider."""
+    """Waterfall with REAL statuses: Serper (freshest tier first, key pool) -> SearXNG / Tavily / Brave / DuckDuckGo -> Google News RSS; then the
+    community miners (Reddit threads + comments, YouTube comments via the official API key pool). 402 / 403 / 429 / timeout marks a provider down
+    for the burst and the next one answers; a blocked provider is recorded with its real code, never as '200, 0 posts'."""
     items, posts, use = queries.build(prof, rnd, 36), [], (lambda p: not allow or p in allow)   # allow: wave plan providers
     stats = sink.stats.setdefault("waterfall", {}) if sink else {}
     wf = pw.Waterfall([("serper", None)], stats)
@@ -33,20 +43,22 @@ def _collect(s, prof, cc, rnd, ok, workers, sink, allow=()):
             for code, res in ex.map(lambda it: serper.search_status(s, it[0], cc, tbs) if ok() and "serper" not in wf.down else (200, []), items[1:]):
                 wf.record("serper", code, len(res)); posts += res
         if sink: sink.stats["candidates"] = len(posts)
-    if not posts and ok():                                                          # Serper gave nothing (no key, quota spent, API error)
-        log.warning("b2c serper empty (%s): free / keyed fallbacks", "SERPER_QUOTA_EXHAUSTED" if quota.exhausted() else "no results")
-        fall = pw.Waterfall([("ddg", (lambda q: (200, engines.search_posts(s, q, cc))) if use("ddg") else None),
-                             ("brave", extra_search.brave(s) if use("ddg") else None), ("tavily", extra_search.tavily(s) if use("ddg") else None)], stats)
+    if len(posts) < FREE_MIN and ok():                                              # Serper thin or down: the Rs 0 search tier runs too
+        if not posts: log.warning("b2c serper empty (%s): free / keyed search tier", "SERPER_QUOTA_EXHAUSTED" if quota.exhausted() else "no results")
+        fall = pw.Waterfall(_search_tier(s, cc, use), stats)
         with ThreadPoolExecutor(min(workers, 4)) as ex:
             for _n, res in ex.map(lambda it: fall.search(it[0]) if ok() and fall.live() else (None, []), items[:ENGINE_QUERIES]): posts += res
         if sink: sink.stats["candidates"] = len(posts)
         if ok() and use("news_rss"):
-            got = news.collect(s, prof, ok); wf.record("news_rss", 200, len(got)); posts += got
+            code, got = news.collect_status(s, prof, ok)
+            if code is not None: wf.record("news_rss", code, len(got)); posts += got
     if ok() and use("reddit"):
-        got = reddit.collect(s, prof, rnd, ok); wf.record("reddit", 200, len(got)); posts += got
+        code, got = reddit.collect_status(s, prof, rnd, ok)
+        if code is not None: wf.record("reddit", code, len(got)); posts += got
     if ok() and use("reddit"):
-        got = reddit.comments(s, posts, ok); wf.record("reddit_comments", 200, len(got)); posts += got
-    if ok() and use("reddit") and youtube.key():                                    # same community wave; official API only
+        code, got = reddit.comments_status(s, posts, ok)
+        if code is not None: wf.record("reddit_comments", code, len(got)); posts += got
+    if ok() and (use("reddit") or use("youtube")) and youtube.key():                # community wave; official API only
         code, got = youtube.collect(s, prof, rnd, ok); wf.record("youtube", code or 0, len(got)); posts += got
     if sink:
         used = [n for n, st in stats.items() if st["posts"]]

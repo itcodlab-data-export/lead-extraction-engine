@@ -27,6 +27,7 @@ else:
     @pytest.fixture(autouse=True)
     def _fresh_circuit_breaker():
         """The per-host circuit breaker is process-wide state: each test starts with every host closed."""
-        from signal_platform.adapters import b2b_http
+        from signal_platform.adapters import b2b_http, provider_pool
         b2b_http.breaker_reset()
+        provider_pool.reset()                                   # key-pool cool-downs are process-wide too
         yield

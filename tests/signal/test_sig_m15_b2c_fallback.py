@@ -34,6 +34,7 @@ def _fake(monkeypatch, rss=RSS, ddg=DDG):
         if "duckduckgo.com/html" in url: return ddg
         return ""
     monkeypatch.setattr(http, "get_text", get)
+    monkeypatch.setattr(http, "request_status", lambda s, m, url, **kw: (200, t) if (t := get(s, url, **kw)) else (404, ""))   # status-aware feeds (M25)
     return calls
 
 def test_serper_empty_falls_back_to_public_result_pages(monkeypatch):

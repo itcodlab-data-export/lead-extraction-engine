@@ -13,7 +13,7 @@ export interface IcpForm {
   segments: string[]; keywords: string[]; locations: string[]; leadCount: number;
   wantEmail: boolean; wantPhone: boolean; wantWebsite: boolean;
 }
-const TARGETS = ["25", "50", "100", "200"] as const;
+const TARGETS = ["25", "50", "100", "200", "500", "1000"] as const;
 type TargetValue = (typeof TARGETS)[number];
 export const emptyIcp = (): IcpForm => ({ clientId: "", clientName: "", clientOffering: "", segments: [], keywords: [],
   locations: [], leadCount: 100, wantEmail: true, wantPhone: false, wantWebsite: true });
