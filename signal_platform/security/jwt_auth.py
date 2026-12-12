@@ -30,7 +30,7 @@ def session_minutes():
         v = MAX_SESSION_MIN
     return max(5, min(v, MAX_SESSION_MIN))
 
-def issue(user_id, tenant_id, role, ttl_minutes=None, auth_at=None):
+def issue(user_id, tenant_id, role, ttl_minutes=None, auth_at=None, kind=None):
     """`auth_at` = when the password was really typed (epoch seconds); a refreshed token keeps it, so no session outlives 30 days."""
     if role not in ROLES: raise ValueError("bad role")
     if ttl_minutes is None: ttl_minutes = session_minutes()
@@ -39,6 +39,7 @@ def issue(user_id, tenant_id, role, ttl_minutes=None, auth_at=None):
     exp = min(now + dt.timedelta(minutes=ttl_minutes), dt.datetime.fromtimestamp(auth, dt.timezone.utc) + dt.timedelta(minutes=MAX_SESSION_MIN))
     claims = {"sub": str(user_id), "tid": str(uuid.UUID(str(tenant_id))), "role": role, "iss": ISSUER, "aud": AUDIENCE,
               "iat": now, "exp": exp, "auth": auth, "jti": secrets.token_hex(8)}
+    if kind: claims["knd"] = kind                       # "runner": headless token, short-lived, never refreshed
     return jwt.encode(claims, _secret(), algorithm="HS256")
 
 def refresh(token):
@@ -46,6 +47,7 @@ def refresh(token):
     uses its iat), so refreshing never stretches a session past 30 days from the real sign-in."""
     p = verify(token)
     c = jwt.decode(token, options={"verify_signature": False})
+    if c.get("knd") == "runner": raise AuthError("runner tokens are not refreshed")
     return issue(p.user_id, p.tenant_id, p.role, auth_at=int(c.get("auth") or c["iat"]))
 
 def verify(token):

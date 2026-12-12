@@ -21,13 +21,15 @@ class Filters:
     The SQL expects the aliases ct (contacts), co (companies) and cd (latest delivery lateral with client_id / campaign_mode)."""
     def __init__(self, stage: str | None = None, client: str | None = None, q: str | None = Query(default=None, max_length=100),
                  mode: str | None = Query(default=None, pattern="^(B2B|B2C)$"), tier: str | None = Query(default=None, pattern="^(HOT|WARM)$"),
-                 mx_verified: bool = False):
+                 mx_verified: bool = False, campaign: str | None = Query(default=None, pattern="^[0-9a-fA-F-]{36}$")):
         self.stage, self.client, self.q, self.mode, self.tier, self.mx_verified = stage, client, q, mode, tier, mx_verified
+        self.campaign = campaign
 
     def sql(self):
         where, args = "", []
         if self.stage: where += " AND ct.crm_stage = %s"; args.append(self.stage)
         if self.client: where += " AND cd.client_id::text = %s"; args.append(self.client)
+        if self.campaign: where += " AND cd.campaign_id::text = %s"; args.append(self.campaign.lower())
         if self.mode: where += " AND cd.campaign_mode = %s"; args.append(self.mode)
         if self.tier: where += " AND ct.lead_tier = %s"; args.append(self.tier)
         if self.mx_verified: where += " AND ct.email_verification_status = 'mx_verified'"

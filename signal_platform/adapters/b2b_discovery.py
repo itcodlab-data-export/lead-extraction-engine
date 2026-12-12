@@ -94,18 +94,20 @@ def fetch(icp, deadline, s=None, workers=14, sink=None, rnd=0, skip=()):
     ok = lambda: time.time() < deadline and not (sink and sink.cancel)
     s.deadline, cc = deadline, geo.country(icp)
     cap, sigs, seen = max(60, 3 * int(icp.get("target_lead_count") or 20)), [], (skip if isinstance(skip, set) else set(skip))
+    allow = set(icp.get("_providers") or ())                     # wave plan: only these providers this burst (empty = all)
+    use = lambda p: not allow or p in allow
     try:
-        paid = serper.candidates(icp, s, cc, ok, 12, rnd)
-        if sink: sink.stats["provider"] = "serper" if paid else "direct_free_feeds"
-        cands = paid or _engines(icp, s, cc, ok, workers)
+        paid = serper.candidates(icp, s, cc, ok, 12, rnd) if use("serper") else []
+        if sink: sink.stats["provider"] = "serper" if paid else ("direct_free_feeds" if use("ddg") else "+".join(sorted(allow)))
+        cands = paid or (_engines(icp, s, cc, ok, workers) if use("ddg") else [])
         if sink: sink.stats["candidates"] = len(cands)
         log.warning("b2b candidates=%d provider=%s", len(cands), "serper" if paid else "direct_free_feeds")
         sigs = _judge(icp, cc, cands, s, ok, seen, cap, workers, sink)
-        if len(sigs) < cap and ok() and not paid:                # Rs 0: companies named in fresh trigger news (new branch, launch, ...)
+        if len(sigs) < cap and ok() and not paid and use("news_rss"):   # Rs 0: companies named in fresh trigger news (new branch, launch, ...)
             extra = news.candidates(icp, s, cc, ok)
             if sink: sink.stats["candidates"] += len(extra)
             sigs += _judge(icp, cc, extra, s, ok, seen, cap - len(sigs), workers, sink)
-        if len(sigs) < cap and ok():
+        if len(sigs) < cap and ok() and use("osm"):
             extra = _osm(icp, s, ok)
             if sink: sink.stats["candidates"] += len(extra)
             sigs += _judge(icp, cc, extra, s, ok, seen, cap - len(sigs), workers, sink)
