@@ -94,6 +94,19 @@ export const token = {
   },
 };
 
+const REFRESHED_KEY = "signal.refreshed_at";
+
+/** Swap the stored token for a fresh one at most once an hour while the dashboard is open (server caps it at 30 days from sign-in). */
+export async function keepSessionFresh(): Promise<void> {
+  try {
+    const last = Number(window.localStorage.getItem(REFRESHED_KEY) || 0);
+    if (!token.get() || Date.now() - last < 3_600_000) return;
+    const r = await api.refresh();
+    token.set(r.access_token);
+    window.localStorage.setItem(REFRESHED_KEY, String(Date.now()));
+  } catch { /* an expired token is cleared by req(); the shell then shows the login page */ }
+}
+
 async function req<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   const t = token.get();
@@ -120,6 +133,7 @@ const qs = (q: Record<string, string | number | undefined>) => {
 export const api = {
   login: (tenant_id: string, login: string, password: string) =>
     req<{ access_token: string; role: Role }>("/v1/auth/token", { method: "POST", body: body({ tenant_id, login, password }) }),
+  refresh: () => req<{ access_token: string; role: Role }>("/v1/auth/refresh", { method: "POST" }),
   me: () => req<Me>("/v1/me"),
   overview: () => req<Overview>("/v1/overview"),
   industries: () => req<{ id: number; slug: string; name: string }[]>("/v1/industries"),
