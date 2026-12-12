@@ -17,7 +17,17 @@ def token(body: schemas.TokenRequest, c=Depends(deps.conn)):
         raise HTTPException(401, "invalid credentials") from None
     if not u or not u["password_hash"] or not jwt_auth.check_password(body.password, u["password_hash"]):
         raise HTTPException(401, "invalid credentials")
-    return {"access_token": jwt_auth.issue(u["id"], body.tenant_id, u["role"]), "token_type": "bearer", "role": u["role"]}
+    return {"access_token": jwt_auth.issue(u["id"], body.tenant_id, u["role"]), "token_type": "bearer", "role": u["role"],
+            "expires_in": jwt_auth.session_minutes() * 60}
+
+@router.post("/auth/refresh")
+def refresh(cred=Depends(deps._bearer), p=Depends(deps.ANY_ROLE)):
+    """Swap a valid token for a fresh one so an active dashboard stays signed in (capped at 30 days from the real sign-in)."""
+    try:
+        tok = jwt_auth.refresh(cred.credentials)
+    except jwt_auth.AuthError:
+        raise HTTPException(401, "invalid token") from None
+    return {"access_token": tok, "token_type": "bearer", "role": p.role, "expires_in": jwt_auth.session_minutes() * 60}
 
 @router.get("/me")
 def me(p=Depends(deps.ANY_ROLE)):

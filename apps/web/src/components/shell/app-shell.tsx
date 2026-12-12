@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { Bell, LayoutGrid, LogOut, Megaphone, Radar, Settings as Gear, Shield, SlidersHorizontal, Table2 } from "lucide-react";
-import { api, token, type Me } from "@/lib/api";
+import { api, keepSessionFresh, token, type Me } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { SessionContext } from "./session";
 import { Button } from "@/components/ui/button";
@@ -26,7 +26,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   useEffect(() => {
     if (!token.get()) { router.replace("/login"); return; }
-    api.me().then(setMe).catch(() => router.replace("/login"));
+    keepSessionFresh().then(() => api.me()).then(setMe).catch(() => router.replace("/login"));
   }, [router]);
   useEffect(() => { if (me) api.overview().then((o) => setWorkspace(o.workspace)).catch(() => undefined); }, [me]);
   const items = me?.role === "SUPER_ADMIN" ? [...NAV, { href: "/admin", label: "Admin", icon: Shield }] : NAV;

@@ -77,9 +77,35 @@ export class ApiError extends Error {
 }
 
 export const token = {
-  get(): string | null { try { return window.sessionStorage.getItem(TOKEN_KEY); } catch { return null; } },
-  set(v: string | null) { try { if (v) window.sessionStorage.setItem(TOKEN_KEY, v); else window.sessionStorage.removeItem(TOKEN_KEY); } catch { /* storage unavailable */ } },
+  // Kept in localStorage so one sign-in works in every tab and survives a browser restart until the token expires (30 days, server-set).
+  // A token left in sessionStorage by the older build is moved over once.
+  get(): string | null {
+    try {
+      const old = window.sessionStorage.getItem(TOKEN_KEY);
+      if (old) { window.localStorage.setItem(TOKEN_KEY, old); window.sessionStorage.removeItem(TOKEN_KEY); }
+      return window.localStorage.getItem(TOKEN_KEY);
+    } catch { return null; }
+  },
+  set(v: string | null) {
+    try {
+      window.sessionStorage.removeItem(TOKEN_KEY);
+      if (v) window.localStorage.setItem(TOKEN_KEY, v); else window.localStorage.removeItem(TOKEN_KEY);
+    } catch { /* storage unavailable */ }
+  },
 };
+
+const REFRESHED_KEY = "signal.refreshed_at";
+
+/** Swap the stored token for a fresh one at most once an hour while the dashboard is open (server caps it at 30 days from sign-in). */
+export async function keepSessionFresh(): Promise<void> {
+  try {
+    const last = Number(window.localStorage.getItem(REFRESHED_KEY) || 0);
+    if (!token.get() || Date.now() - last < 3_600_000) return;
+    const r = await api.refresh();
+    token.set(r.access_token);
+    window.localStorage.setItem(REFRESHED_KEY, String(Date.now()));
+  } catch { /* an expired token is cleared by req(); the shell then shows the login page */ }
+}
 
 async function req<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
@@ -107,6 +133,7 @@ const qs = (q: Record<string, string | number | undefined>) => {
 export const api = {
   login: (tenant_id: string, login: string, password: string) =>
     req<{ access_token: string; role: Role }>("/v1/auth/token", { method: "POST", body: body({ tenant_id, login, password }) }),
+  refresh: () => req<{ access_token: string; role: Role }>("/v1/auth/refresh", { method: "POST" }),
   me: () => req<Me>("/v1/me"),
   overview: () => req<Overview>("/v1/overview"),
   industries: () => req<{ id: number; slug: string; name: string }[]>("/v1/industries"),

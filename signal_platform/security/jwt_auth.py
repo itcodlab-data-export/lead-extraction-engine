@@ -20,12 +20,33 @@ def _secret():
     if len(s) < 32: raise AuthError("server auth not configured")
     return s
 
-def issue(user_id, tenant_id, role, ttl_minutes=60):
+MAX_SESSION_MIN = 43200                  # 30 days: owner asked for a dashboard that does not log out every hour
+
+def session_minutes():
+    """Dashboard sign-in lifetime in minutes: SIGNAL_SESSION_TTL_MIN (default 30 days), clamped to 5 min .. 30 days."""
+    try:
+        v = int(os.environ.get("SIGNAL_SESSION_TTL_MIN", "") or MAX_SESSION_MIN)
+    except ValueError:
+        v = MAX_SESSION_MIN
+    return max(5, min(v, MAX_SESSION_MIN))
+
+def issue(user_id, tenant_id, role, ttl_minutes=None, auth_at=None):
+    """`auth_at` = when the password was really typed (epoch seconds); a refreshed token keeps it, so no session outlives 30 days."""
     if role not in ROLES: raise ValueError("bad role")
+    if ttl_minutes is None: ttl_minutes = session_minutes()
     now = dt.datetime.now(dt.timezone.utc)
+    auth = int(auth_at if auth_at is not None else now.timestamp())
+    exp = min(now + dt.timedelta(minutes=ttl_minutes), dt.datetime.fromtimestamp(auth, dt.timezone.utc) + dt.timedelta(minutes=MAX_SESSION_MIN))
     claims = {"sub": str(user_id), "tid": str(uuid.UUID(str(tenant_id))), "role": role, "iss": ISSUER, "aud": AUDIENCE,
-              "iat": now, "exp": now + dt.timedelta(minutes=ttl_minutes), "jti": secrets.token_hex(8)}
+              "iat": now, "exp": exp, "auth": auth, "jti": secrets.token_hex(8)}
     return jwt.encode(claims, _secret(), algorithm="HS256")
+
+def refresh(token):
+    """A new token for a still-valid one (same user, tenant, role). The sign-in time is carried over (a token from before this change
+    uses its iat), so refreshing never stretches a session past 30 days from the real sign-in."""
+    p = verify(token)
+    c = jwt.decode(token, options={"verify_signature": False})
+    return issue(p.user_id, p.tenant_id, p.role, auth_at=int(c.get("auth") or c["iat"]))
 
 def verify(token):
     try:
