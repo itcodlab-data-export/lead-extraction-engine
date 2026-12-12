@@ -2,19 +2,24 @@
 YOUTUBE_API_KEY exists in the environment; the key is never logged. A video is the uploader's content, so a video URL is NEVER a lead: only a
 comment permalink (watch?v=VIDEO&lc=COMMENT) is returned, each tagged with its video's title as parent context. Comments by the video's own
 channel are flagged as uploader comments (rejected by classify). Quota: search.list costs 100 units and commentThreads.list 1 unit, so a burst
-makes at most `videos` searches' worth of calls (default 1 search + up to 8 comment pages)."""
-import json, os
+makes at most `searches` search calls (default 2 = 200 units) + up to videos x pages comment pages. Keys come from the key pool (YOUTUBE_API_KEYS
+comma list + YOUTUBE_API_KEY): a key over its daily quota rests and the next key answers. Search queries rotate per burst over the campaign's own
+places (city + corridors from the ICP) and generic local-development phrases (metro, expressway, ring road, rates, new projects), where buyers ask
+questions in the comments; no city or channel list is hard-coded."""
+import datetime as dt, json
 from urllib.parse import urlencode
-from signal_platform.adapters import b2b_http as http
+from signal_platform.adapters import b2b_http as http, provider_pool as kp
 from signal_platform.connectors.b2c_public_intent import dates, outreach as ou, platforms
 
 API = "https://www.googleapis.com/youtube/v3/"
 
+DEV = ("metro", "expressway", "ring road", "new projects", "plot rates", "property rates", "development", "review")
+
 def key():
-    return os.environ.get("YOUTUBE_API_KEY", "").strip()
+    return kp.pool("youtube").get()
 
 def _get(s, path, **params):
-    code, txt = http.request_status(s, "GET", API + path + "?" + urlencode({**params, "key": key()}), timeout=8)
+    code, txt = kp.call("youtube", lambda k: http.request_status(s, "GET", API + path + "?" + urlencode({**params, "key": k}), timeout=8))
     try:
         return code, (json.loads(txt) if code == 200 and txt else {})
     except ValueError:
@@ -44,16 +49,27 @@ def parse_comments(data, video):
                     "uploader": bool(author) and author == video["channel"], "pinned": False})
     return out
 
-def collect(s, prof, rnd, ok, videos=4, pages=2):
-    """(status, posts): comments from the newest relevant videos for the campaign's asset + place. Status 0 / 403 / 429 lets the waterfall move on."""
-    if not key(): return None, []
+def search_queries(prof, rnd, n=2):
+    """`n` searches for this burst, rotating over (asset + place) and (place + local-development phrase) pairs."""
     asset, places = (prof["assets"] or [""])[0], (prof["cities"][:1] + prof["corridors"]) or [""]
-    place = places[rnd % len(places)]
-    code, data = _get(s, "search", part="snippet", type="video", order="date", maxResults=videos, q=f"{asset} {place}".strip(),
-                      relevanceLanguage="en", **({"regionCode": prof["country"]} if prof["country"] else {}))
-    if code != 200: return code, []
+    city = (prof["cities"] or [""])[0]
+    pool = [f"{asset} {p}".strip() for p in places] + [" ".join(dict.fromkeys(f"{city} {p} {d}".split())) for p in places for d in DEV]
+    return [pool[(rnd * n + i) % len(pool)] for i in range(min(n, len(pool)))]
+
+def collect(s, prof, rnd, ok, videos=6, pages=2, searches=2):
+    """(status, posts): comments from relevant recent videos for the campaign's asset + places. Status 0 / 403 / 429 lets the waterfall move on."""
+    if not key(): return None, []
+    after = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=365)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    vids, code = {}, None
+    for i, q in enumerate(search_queries(prof, rnd, searches)):
+        if not ok(): break
+        code, data = _get(s, "search", part="snippet", type="video", order="date" if i % 2 == 0 else "relevance", maxResults=videos, q=q,
+                          publishedAfter=after, relevanceLanguage="en", **({"regionCode": prof["country"]} if prof["country"] else {}))
+        if code != 200: break
+        for v in parse_videos(data): vids.setdefault(v["id"], v)
+    if not vids: return code, []
     out = []
-    for v in parse_videos(data)[:videos]:
+    for v in list(vids.values())[:videos * searches]:
         tok = None
         for _ in range(pages):
             if not ok(): break

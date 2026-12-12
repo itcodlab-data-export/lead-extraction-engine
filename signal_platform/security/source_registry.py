@@ -24,7 +24,7 @@ class SourceNotAllowed(PermissionError):
     """Connector not registered, disabled, missing credentials, or not enabled for this tenant."""
 
 def missing_credentials(name):
-    return [k for k in REGISTRY[name][1] if not os.environ.get(k)]
+    return [k for k in REGISTRY[name][1] if not (os.environ.get(k) or os.environ.get(k + "S"))]   # FOO_API_KEYS (key pool) counts too
 
 def check(c, tenant_id, name):
     """Inside a tenant transaction. Returns the pool name or raises SourceNotAllowed."""

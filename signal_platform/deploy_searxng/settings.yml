@@ -1,0 +1,22 @@
+# Minimal SearXNG settings for The Signal: JSON output on, no rate limiter (only the token-gated Signal API calls it), safe defaults.
+use_default_settings: true
+server:
+  limiter: false
+  image_proxy: false
+  public_instance: false
+search:
+  safe_search: 1
+  formats:
+    - html
+    - json
+engines:
+  - name: reddit
+    disabled: false
+  - name: duckduckgo
+    disabled: false
+  - name: bing
+    disabled: false
+  - name: brave
+    disabled: false
+  - name: qwant
+    disabled: true

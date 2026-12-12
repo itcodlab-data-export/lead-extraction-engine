@@ -7,7 +7,7 @@ import os, queue, threading, time
 from signal_platform.db import session, state_machine as sm, credits, journal, settle
 from signal_platform.runtime import leases, icp, reaper, progress, search_status, waves, campaign_planner
 from signal_platform.security import source_registry as reg
-from signal_platform.adapters import legacy_sources as ls, b2b_discovery, search_quota as quota
+from signal_platform.adapters import legacy_sources as ls, b2b_discovery, provider_pool as kp, search_quota as quota
 
 MAX_SEC = int(os.environ.get("SIGNAL_RUN_MAX_SEC", "1500"))
 CONNECTOR_SEC = int(os.environ.get("SIGNAL_CONNECTOR_SEC", "120"))
@@ -47,6 +47,7 @@ def _stream(name, i, trk, res, rnd=0, skip=(), budget=None):
     if "e" in box: raise box["e"]
     if feed.stats.get("provider"): res["provider"] = feed.stats["provider"]
     if feed.stats.get("waterfall"): res["waterfall"] = {k: dict(v) for k, v in feed.stats["waterfall"].items()}
+    if "pending" in feed.stats: res["pending"] = list(feed.stats["pending"])
     sigs, res["err"] = box.get("r", ([], "NO_RESULT"))
     if not feed.stats["accepted"]: yield from sigs   # connector that ignored the sink (older/mocked): save what it returned
 
@@ -131,8 +132,8 @@ def run_campaign(conn, tid, cid, token, worker_id="w1", redis=None):
         i = row["icp"] or {}
         names = (row["recipe"] or {}).get("connectors", [])
         need, match = set(i.get("required_contact_fields") or []), icp.build(i)
-        ctx = {"tid": tid, "cid": cid, "tok": token, "hold": hold["id"], "accepted": 0, "deadline": time.time() + MAX_SEC,
-               "target": min(int(i.get("target_lead_count") or hold["reserved_amount"]), hold["reserved_amount"])}
+        tgt = min(int(i.get("target_lead_count") or hold["reserved_amount"]), hold["reserved_amount"])
+        ctx = {"tid": tid, "cid": cid, "tok": token, "hold": hold["id"], "accepted": 0, "deadline": time.time() + waves.run_seconds(tgt, MAX_SEC), "target": tgt}
         plan = campaign_planner.plan(i, i.get("mode"), [n for n in names if n in ls.ICP_CONNECTORS], i.get("max_waves"), ctx["target"])
         if not cp or cp.get("stop_reason"): cp = waves.fresh(plan["total_waves"])
         ctx["accepted"] = max(int(cp["accepted_count"]), _accepted_so_far(conn, tid, cid))   # resume: earlier waves' leads count
@@ -164,12 +165,13 @@ def run_campaign(conn, tid, cid, token, worker_id="w1", redis=None):
                 ran.add(name)
                 wi = {**i, **wave["icp"], "_providers": wave["providers"].get(name)} if name in ls.ICP_CONNECTORS else i
                 skip = set(junk) | waves.seen_for(cp, name)
-                for b in range(b0 if (w == w0 and ci == c0) else 0, waves.BURSTS if name in ls.ICP_CONNECTORS else 1):
+                for b in range(b0 if (w == w0 and ci == c0) else 0, waves.bursts(ctx["target"]) if name in ls.ICP_CONNECTORS else 1):
                     if done(): break
                     before, t0, res_ = ctx["accepted"], time.time(), {"err": None}
+                    wb = {**wi, "_pending": waves.pending_for(cp, name)} if name in ls.ICP_CONNECTORS else wi
                     trk.update("Discovering Queries", f"Wave {w + 1}/{cp['total_waves']}: {ctx['target'] - ctx['accepted']} leads still needed", force=True)
                     budget = max(1, min(waves.BURST_SEC, int(ctx["deadline"] - time.time())))
-                    for res in _items(conn, ctx, name, _stream(name, wi, trk, res_, waves.rnd(w, b), skip, budget), match, need):
+                    for res in _items(conn, ctx, name, _stream(name, wb, trk, res_, waves.rnd(w, b), skip, budget), match, need):
                         ctx["accepted"] += res.get("status") == "ACCEPTED"; rej += res.get("status") == "REJECTED"
                         if res.get("status") in ("REJECTED", "DUPLICATE_ITEM"): trk.drop(progress.REASON.get(res.get("reason") or res["status"]))
                         trk.update("Scoring Intent & Saving", f"Wave {w + 1}/{cp['total_waves']}: {ctx['accepted']} of {ctx['target']} leads saved",
@@ -183,12 +185,13 @@ def run_campaign(conn, tid, cid, token, worker_id="w1", redis=None):
                     if name in ls.ICP_CONNECTORS:
                         trk.s["discovery_provider_used"] = res_.get("provider") or quota.provider(); trk.update(force=True)
                     cp["cursor_state"].update(connector=ci, burst=b + 1); waves.remember(cp, name, skip - junk)
+                    if "pending" in res_: waves.set_pending(cp, name, res_["pending"])
                     cp["accepted_count"], cp["drop_reasons"] = ctx["accepted"], trk.drops()
                     _checkpoint(conn, tid, cid, cp, redis)
-                    if ctx["accepted"] == before: break      # dry burst: this connector has no more supply in this wave
+                    if ctx["accepted"] == before and not res_.get("pending"): break   # dry burst and nothing left to read: no more supply this wave
             cp["cursor_state"].update(connector=0, burst=0)
         for name in [n for n in rids if n in ls.ICP_CONNECTORS]:   # paid-search state for the UI badge; the run already used free feeds
-            search_status.mark(redis, quota.state() if os.environ.get("SERPER_API_KEY", "").strip() else "NO_KEY")
+            search_status.mark(redis, quota.state() if kp.pool("serper").configured() else "NO_KEY")
             if quota.exhausted(): trk.event("Paid search quota spent: using free public feeds"); trk.drop("serper_quota")
             used = last.get(name) or quota.provider()
             trk.s["discovery_provider_used"] = used; trk.update(force=True)

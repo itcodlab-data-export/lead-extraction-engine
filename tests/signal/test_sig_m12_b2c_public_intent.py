@@ -138,6 +138,7 @@ def fake_http(monkeypatch, month=MONTH, year=YEAR):
     fake = Serper(month, year); calls = []
     monkeypatch.setattr(http, "post_status", lambda s, url, **kw: (200, fake(s, url, **kw)))
     monkeypatch.setattr(http, "get_text", lambda s, url, **kw: (calls.append(url), "")[1])
+    monkeypatch.setattr(http, "request_status", lambda s, m, url, **kw: (calls.append(url), (404, ""))[1])   # status-aware feeds (M25)
     return fake, calls
 
 def test_fetch_keeps_only_real_nagpur_buyers_freshest_first(monkeypatch):
@@ -159,6 +160,7 @@ def test_fetch_keeps_only_real_nagpur_buyers_freshest_first(monkeypatch):
 def test_fetch_without_serper_key_falls_back_cleanly(monkeypatch):
     monkeypatch.delenv("SERPER_API_KEY", raising=False)
     monkeypatch.setattr(http, "get_text", lambda s, url, **kw: "")
+    monkeypatch.setattr(http, "request_status", lambda s, m, url, **kw: (0, ""))
     assert b2c.fetch(ICP, time.time() + 5) == []
 
 def test_b2b_contact_gate_is_unchanged_and_b2c_needs_no_private_data():

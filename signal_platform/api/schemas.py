@@ -39,7 +39,7 @@ class PlanRequest(Strict):
     target_keywords: list[str] = Field(default_factory=list, max_length=30)
     target_locations: list[str] = Field(default_factory=list, max_length=30)
     competitors: list[str] = Field(default_factory=list, max_length=20)
-    target_lead_count: Literal[25, 50, 100, 200] = 25
+    target_lead_count: Literal[25, 50, 100, 200, 500, 1000] = 25
     max_waves: int = Field(default=4, ge=1, le=4)
 
 class ClientCreate(Strict):

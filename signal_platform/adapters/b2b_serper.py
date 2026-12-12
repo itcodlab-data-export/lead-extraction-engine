@@ -1,21 +1,22 @@
 """Serper.dev client (search / news / places) geo-locked from the campaign's target country, plus candidate collection.
 SERPER_API_KEY is read from the environment only and is never logged. Aggregators / directories / foreign sites are dropped here,
 before any crawl. News hits (a company name + a trigger snippet) are resolved to the company's own website with one more search."""
-import json, logging, os, re
+import json, logging, re
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urlsplit
-from signal_platform.adapters import b2b_geo as geo, b2b_http as http, b2b_queries as queries, b2b_web as web, b2b_filter as filt, search_quota as quota
+from signal_platform.adapters import b2b_geo as geo, b2b_http as http, b2b_queries as queries, b2b_web as web, b2b_filter as filt, provider_pool as kp, search_quota as quota
 
 URL = "https://google.serper.dev/"
 log = logging.getLogger("signal.b2b")
 
-def key(): return os.environ.get("SERPER_API_KEY", "").strip()
+def key(): return kp.pool("serper").get()          # pool: SERPER_API_KEYS + SERPER_API_KEY, never logged
 
 def call(s, kind, q, cc, num=10, page=1):
     if not key() or quota.exhausted(): return {}
     body = {"q": q, "hl": "en", "num": num, **({"gl": geo.gl(cc)} if geo.gl(cc) else {}), **({"page": page} if page > 1 else {})}
-    code, txt = http.post_status(s, URL + kind, headers={"X-API-KEY": key(), "Content-Type": "application/json"}, data=json.dumps(body))
-    if quota.note(code, txt) or code != 200: return {}
+    code, txt = kp.call("serper", lambda k: http.post_status(s, URL + kind, headers={"X-API-KEY": k, "Content-Type": "application/json"}, data=json.dumps(body)))
+    if code == 200 or not kp.pool("serper").available(): quota.note(code, txt or "")
+    if code != 200: return {}
     try: return json.loads(txt) if txt else {}
     except ValueError: return {}
 

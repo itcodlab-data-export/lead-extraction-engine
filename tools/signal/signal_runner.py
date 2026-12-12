@@ -64,7 +64,7 @@ def session_token(env):
 
 def brief_body(brief):
     target = int(brief.get("target_lead_count") or 25)
-    if target not in (25, 50, 100, 200): raise RunnerError("target_lead_count must be 25, 50, 100 or 200")
+    if target not in (25, 50, 100, 200, 500, 1000): raise RunnerError("target_lead_count must be 25, 50, 100, 200, 500 or 1000")
     mode = MODES.get(str(brief.get("mode") or "b2b").lower())
     if not mode: raise RunnerError("mode must be b2b, b2c_public_intent or hybrid")
     conns = {"B2B": ["b2b_business_discovery"], "B2C": ["b2c_public_intent"], "HYBRID": ["b2b_business_discovery", "b2c_public_intent"]}[mode]

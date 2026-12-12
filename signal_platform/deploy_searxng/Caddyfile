@@ -1,0 +1,10 @@
+:8088 {
+	@signal {
+		header X-Signal-Token {$SEARXNG_TOKEN}
+		path /search
+	}
+	handle @signal {
+		reverse_proxy searxng:8080
+	}
+	respond 403
+}

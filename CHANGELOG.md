@@ -111,3 +111,4 @@ APPROVED-BY-FAIZ: 2026-11-26 PR4 protected files ok
 - 2026-12-13 Signal multi-wave campaigns + headless runner (migration 010); see docs/signal/CHANGELOG.md.
 - 2026-12-13 Signal Slice W2: buyer-only B2C comments (YouTube &lc= permalinks, Reddit comments, Hinglish asks) and search provider waterfall. No migration.
 - 2026-12-13 Signal Slice W3: campaign creator (B2B/B2C/Hybrid, 25/50/100/200, waves), live wave progress + provider badges, buyer columns in leads and CSV. No migration.
+- 2026-12-13 Signal Slice S1 scale: blocked providers now show their real status; B2B sites cut off by a burst deadline are read next burst instead of being lost; comma-separated free-tier key pools (SERPER/BRAVE/TAVILY/YOUTUBE_API_KEYS) with per-key cool-down; optional self-hosted SearXNG; targets 500 and 1000. No migration.

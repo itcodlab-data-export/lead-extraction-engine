@@ -1,0 +1,28 @@
+# Self-hosted SearXNG for The Signal (Rs 0 search provider). Run on the worker VM:
+#   cp .env.example .env   # then put a long random SEARXNG_SECRET and SEARXNG_TOKEN in .env (never commit .env)
+#   docker compose up -d
+# Signal API env: SEARXNG_BASE_URL=http://<vm-public-ip>:8088 and the same SEARXNG_TOKEN.
+# Caddy answers 403 to any request without the X-Signal-Token header, so the instance is not an open proxy.
+services:
+  searxng:
+    image: docker.io/searxng/searxng:latest
+    restart: unless-stopped
+    environment:
+      - SEARXNG_SECRET=${SEARXNG_SECRET:?set SEARXNG_SECRET in .env}
+      - SEARXNG_BASE_URL=http://localhost:8080/
+    volumes:
+      - ./settings.yml:/etc/searxng/settings.yml:ro
+    expose:
+      - "8080"
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETGID, SETUID]
+  gate:
+    image: docker.io/library/caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      - SEARXNG_TOKEN=${SEARXNG_TOKEN:?set SEARXNG_TOKEN in .env}
+    ports:
+      - "8088:8088"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+    depends_on: [searxng]

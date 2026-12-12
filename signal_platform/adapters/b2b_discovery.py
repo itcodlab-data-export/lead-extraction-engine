@@ -50,13 +50,17 @@ class Feed:
                       "drops": collections.Counter()}   # drop reason -> count (runtime/progress.DROPS keys only)
     def put(self, sig): self.q.put(sig); self.stats["accepted"] += 1
 
-def _one(s, c, cc, icp, ok, seen, feed):
-    """Crawl + judge ONE candidate; returns its signal or None. Counters (and the drop reason) update as it goes."""
+def _one(s, c, cc, icp, ok, seen, feed, left=None):
+    """Crawl + judge ONE candidate; returns its signal or None. Counters (and the drop reason) update as it goes. A site is remembered in `seen`
+    only once it was really read; one the burst budget cut off goes to `left` (crawled first next burst) instead of being lost."""
     def drop(reason):
         if feed: feed.stats["filtered_out"] += 1; feed.stats["drops"][reason] += 1
     got = web.contacts(s, c["root"]) if ok() else None
+    if not got or (not got.get("pages", 1) and not ok()):         # budget reached / cancelled before or during the read: not a drop, not seen
+        if left is not None: left.append(c)
+        return None
+    seen.add(web.domain(c["root"]))
     if feed: feed.stats["crawled"] += 1
-    if not got: return None                                        # run budget reached / cancelled: not a drop
     if not got.get("pages", 1): return drop("crawl_timeout")       # no page of the site answered (timeout, error, breaker open)
     if not (got["email"] or got["phone"] or c.get("phone")): return drop("invalid_mx" if got.get("mx_dropped") else "no_contact")
     if feed: feed.stats["contacts"] += 1
@@ -68,18 +72,22 @@ def _one(s, c, cc, icp, ok, seen, feed):
     if not q: return drop(why[0] if why else "low_score")
     return {**_signal(name, c, got, r), "quality": q}
 
-def _judge(icp, cc, cands, s, ok, seen, cap, workers, feed=None):
+def _judge(icp, cc, cands, s, ok, seen, cap, workers, feed=None, left=None):
+    """Crawl candidates in parallel batches. Domains are deduped against `seen` BEFORE crawling but added to `seen` only AFTER a real read
+    (regression: marking all of them seen up front lost every site the burst deadline cut off). Uncrawled ones go to `left`."""
     out, st = [], {"roots": len(cands), "contact": 0}
     if feed: feed.stats["stage"] = "Crawling Sites & Contacts"
-    uniq, once = [], set(seen)                                   # dedupe domains BEFORE crawling
+    uniq, once = [], set(seen)
     for c in cands:
         if web.domain(c["root"]) not in once: once.add(web.domain(c["root"])); uniq.append(c)
-    cands = uniq; seen.update(once)                               # every crawled domain is remembered across rounds
+    cands = uniq
     with ThreadPoolExecutor(workers) as ex:
         for i in range(0, len(cands), workers * 2):
-            if not ok() or len(out) >= cap: break
+            if not ok() or len(out) >= cap:
+                if left is not None and len(out) < cap: left.extend(cands[i:])
+                break
             batch = cands[i:i + workers * 2]
-            for c, sig in zip(batch, ex.map(lambda c: _one(s, c, cc, icp, ok, seen, feed), batch)):
+            for c, sig in zip(batch, ex.map(lambda c: _one(s, c, cc, icp, ok, seen, feed, left), batch)):
                 if sig and len(out) < cap:
                     out.append(sig)
                     if feed: feed.put(sig)                        # saved by the runner right now, not at the end
@@ -96,21 +104,28 @@ def fetch(icp, deadline, s=None, workers=14, sink=None, rnd=0, skip=()):
     cap, sigs, seen = max(60, 3 * int(icp.get("target_lead_count") or 20)), [], (skip if isinstance(skip, set) else set(skip))
     allow = set(icp.get("_providers") or ())                     # wave plan: only these providers this burst (empty = all)
     use = lambda p: not allow or p in allow
+    left = []                                                    # sites this burst could not reach in time: the next burst reads them first
+    if sink: sink.stats["pending"] = left
     try:
+        carry = [c for c in (icp.get("_pending") or []) if isinstance(c, dict) and str(c.get("root", "")).startswith("http")]
+        if carry:
+            if sink: sink.stats["candidates"] += len(carry)
+            sigs += _judge(icp, cc, carry, s, ok, seen, cap, workers, sink, left)
+        if not ok() or len(sigs) >= cap: return sigs[:cap]
         paid = serper.candidates(icp, s, cc, ok, 12, rnd) if use("serper") else []
         if sink: sink.stats["provider"] = "serper" if paid else ("direct_free_feeds" if use("ddg") else "+".join(sorted(allow)))
         cands = paid or (_engines(icp, s, cc, ok, workers) if use("ddg") else [])
-        if sink: sink.stats["candidates"] = len(cands)
+        if sink: sink.stats["candidates"] += len(cands)
         log.warning("b2b candidates=%d provider=%s", len(cands), "serper" if paid else "direct_free_feeds")
-        sigs = _judge(icp, cc, cands, s, ok, seen, cap, workers, sink)
+        sigs += _judge(icp, cc, cands, s, ok, seen, cap - len(sigs), workers, sink, left)
         if len(sigs) < cap and ok() and not paid and use("news_rss"):   # Rs 0: companies named in fresh trigger news (new branch, launch, ...)
             extra = news.candidates(icp, s, cc, ok)
             if sink: sink.stats["candidates"] += len(extra)
-            sigs += _judge(icp, cc, extra, s, ok, seen, cap - len(sigs), workers, sink)
+            sigs += _judge(icp, cc, extra, s, ok, seen, cap - len(sigs), workers, sink, left)
         if len(sigs) < cap and ok() and use("osm"):
             extra = _osm(icp, s, ok)
             if sink: sink.stats["candidates"] += len(extra)
-            sigs += _judge(icp, cc, extra, s, ok, seen, cap - len(sigs), workers, sink)
+            sigs += _judge(icp, cc, extra, s, ok, seen, cap - len(sigs), workers, sink, left)
     except Exception:
         pass
     finally:

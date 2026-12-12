@@ -32,12 +32,16 @@ def _rfc822(s):
     except (TypeError, ValueError):
         return None
 
-def collect(s, prof, ok, limit=4):
-    """A few queries (asset + city / corridor) for India campaigns only; [] elsewhere."""
-    if prof["country"] != "IN": return []
+def collect_status(s, prof, ok, limit=4):
+    """(status, posts): a few queries (asset + city / corridor) for India campaigns only; (None, []) elsewhere. Status 200 when any answered."""
+    if prof["country"] != "IN": return None, []
     asset, places = (prof["assets"] or [""])[0], (prof["cities"][:1] + prof["corridors"])[:limit]
-    out = []
+    out, last, answered = [], None, False
     for place in places:
         if not ok(): break
-        out += parse(http.get_text(s, URL.format(q=quote_plus(f"{asset} {place}".strip())), headers={"User-Agent": UA, "Accept": "application/rss+xml"}, timeout=6))
-    return out
+        last, txt = http.request_status(s, "GET", URL.format(q=quote_plus(f"{asset} {place}".strip())), headers={"User-Agent": UA, "Accept": "application/rss+xml"}, timeout=6)
+        if last == 200: out += parse(txt); answered = True
+    return (200 if answered else last), out
+
+def collect(s, prof, ok, limit=4):
+    return collect_status(s, prof, ok, limit)[1]
