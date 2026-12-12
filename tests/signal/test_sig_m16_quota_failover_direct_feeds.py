@@ -80,7 +80,7 @@ def test_quota_failover_uses_direct_feeds_and_keeps_only_nagpur_buyers(monkeypat
         assert o.get(f), f
     assert o["platform"] == "Reddit" and o["public_handle"] == "u/sample_buyer"
     assert lead["contact"].get("email") is None and lead["contact"].get("phone") is None
-    assert not any("/comments/m16" in c for c in calls)              # thread pages themselves are never fetched
+    assert all(".json?" in c and c.startswith("https://www.reddit.com/") for c in calls if "/comments/m16" in c)   # M23: only Reddit's public comment JSON
 
 def test_reddit_json_parser_is_safe():
     posts = reddit.parse_json(REDDIT_JSON)

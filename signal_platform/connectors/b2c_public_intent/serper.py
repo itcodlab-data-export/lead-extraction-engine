@@ -13,18 +13,22 @@ def key():
 
 def search(s, q, cc, tbs, page=1):
     """Posts [{url, title, snippet, date, cap_days, handle}] for one query; [] on any failure, without a key, or while the quota is spent."""
-    if not key() or quota.exhausted(): return []
+    return search_status(s, q, cc, tbs, page)[1]
+
+def search_status(s, q, cc, tbs, page=1):
+    """(http status, posts) so the provider waterfall can tell a spent key (402/429) or a timeout (0) from an empty answer."""
+    if not key() or quota.exhausted(): return 402, []
     body = {"q": q, "hl": "en", "num": 10, "tbs": tbs, **({"gl": geo.gl(cc)} if geo.gl(cc) else {}), **({"page": page} if page > 1 else {})}
     code, txt = http.post_status(s, URL, headers={"X-API-KEY": key(), "Content-Type": "application/json"}, data=json.dumps(body))
-    if quota.note(code, txt) or code != 200: return []
+    if quota.note(code, txt) or code != 200: return code, []
     try:
         data = json.loads(txt) if txt else {}
     except ValueError:
-        return []
+        return code, []
     out = []
     for r in data.get("organic") or []:
         url = r.get("link") or ""
         if url.startswith("http") and guard.listing_url(url):
             out.append({"url": url, "title": r.get("title") or "", "snippet": r.get("snippet") or "", "date": dates.parse(r.get("date")),
                         "cap_days": TIERS.get(tbs), "handle": platforms.handle(url)})
-    return out
+    return code, out

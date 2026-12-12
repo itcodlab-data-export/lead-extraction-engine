@@ -5,7 +5,7 @@ from urllib.parse import parse_qsl, urlsplit
 
 HOSTS = (("reddit.com", "Reddit"), ("indianrealestateforum.com", "IREF"), ("quora.com", "Quora"), ("x.com", "X"), ("twitter.com", "X"),
          ("youtube.com", "YouTube"), ("youtu.be", "YouTube"))
-KEEP = frozenset({"v", "t", "p", "id", "tid", "threadid", "topic", "q", "showtopic", "thread"})
+KEEP = frozenset({"v", "lc", "t", "p", "id", "tid", "threadid", "topic", "q", "showtopic", "thread"})
 ANON = "Public Thread Author"
 
 def host(url):
@@ -27,3 +27,11 @@ def canon(url):
     kept = sorted((k.lower(), v) for k, v in parse_qsl(u.query) if k.lower() in KEEP)
     tail = "/~" + hashlib.sha1("&".join(f"{k}={v}" for k, v in kept).encode()).hexdigest()[:10] if kept else ""
     return f"https://{host(url)}{u.path.rstrip('/')}{tail}"
+
+def video_page(url):
+    """True for a YouTube video / shorts / channel page itself (the uploader's own content, never a buyer). A buyer comment permalink carries `lc=`."""
+    if name(url) != "YouTube": return False
+    return "lc" not in {k.lower() for k, _ in parse_qsl(urlsplit(url).query)}
+
+def comment_permalink(video_id, comment_id):
+    return f"https://www.youtube.com/watch?v={video_id}&lc={comment_id}"

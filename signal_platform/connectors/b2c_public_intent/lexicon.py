@@ -25,3 +25,20 @@ INVEST = re.compile(r"\binvest\w*|appreciation|returns?\b|\broi\b|resale value",
 PUBLISHERS = ("youtube.com", "youtu.be", "facebook.com", "instagram.com", "news.google.com")   # the page author is the publisher, usually a seller
 BUYER_ASK = re.compile(r"\b(?:i|i'm|im|i am|we|we're|we are|my|our)\b[^.?!]{0,60}\b(?:looking|want|wanna|planning|plan|need|searching|thinking|confused|budget)", re.I)
 MAX_AGE_DAYS = 548                      # older than 18 months is never kept
+
+# --- Comments (YouTube / Reddit / forum replies): a buyer comment is short, often Hinglish, and only makes sense with its parent post. ---
+BUYER_COMMENT = re.compile(
+    r"\brate\s+(?:kya|kitna|kitni|kya\s+hai|batao|bataiye)|\bkitne\s+(?:ka|ki|ke|me|mein)\b|\bkitna\s+(?:hai|padega|lagega)|\bprice\s+(?:kya|kitna|batao|please|pls|plz)|"
+    r"\b(?:what(?:'s| is) the (?:price|rate|cost)|price\s*\?|rate\s*\?|cost\s*\?)|\bsend (?:me )?(?:the )?details|\bdetails (?:please|pls|plz|bhejo|share|send)|"
+    r"\b(?:i(?:'m| am)?|we are|me|mujhe|hum)\s+(?:interested|intrested)|\binterested\b|\bsite visit\b|\bvisit (?:karna|krna|chahiye|possible)|"
+    r"\bloan (?:milega|available|possible|hoga|facility)|\bbank loan\b|\bemi (?:option|milega|available)|\bcontact (?:number|no\.?|details)\s*\??|"
+    r"\b(?:call|ring) me\b|\bwhats\s?app (?:me|karo|kijiye|kro)|\bwhatsapp (?:number|no\.?)\s*\??|\bshare (?:the )?(?:brochure|details|location|map|layout)|"
+    r"\bbrochure\b|\b(?:nmrda|nit|rl|rera|dtcp)\s+(?:hai|he|approved|sanctioned)\s*(?:kya|\?)|\b(?:nmrda|rera|rl)\s*(?:approved\s*)?\?|"
+    r"\b(?:available|bacha|baki|left)\s+hai\s*(?:kya|\?)|\b(?:possession|registry)\s+(?:kab|kaise|kya)|\blocation (?:kya|kaha|kahan|please|pls)|\bkaha(?:n)? (?:hai|par)",
+    re.I)
+GENERIC_COMMENT = re.compile(r"^\s*(?:nice|good|great|awesome|superb|best|wow|amazing|helpful|very (?:nice|good|helpful)|thanks?|thank you|thx|first|"
+                             r"nice (?:video|info|information|project)|good (?:video|info|information|job|work)|👍|🔥|❤️|🙏)[\s!.🙏👍🔥❤️]*$", re.I)
+BROKER_COMMENT = re.compile(r"\b(?:i|we) (?:have|also have|sell|deal in|provide|offer)\b[^.?!]{0,40}\b(?:plots?|flats?|layouts?|projects?|properties|options)|"
+                            r"\bcontact (?:me|us) for\b|\bdm (?:me|us) for\b|\bour (?:company|firm|agency|project|layout)\b|\bbroker\b|\bagent here\b|"
+                            r"\b(?:check|visit) (?:my|our) (?:channel|page|profile|website)|\bsubscribe\b|\bfor (?:more|best) (?:plots|deals|options)\b", re.I)
+CONTACT_ASK = re.compile(r"\b(?:call|ring|contact|whats\s?app|message|msg)\s+(?:me|karo|kijiye|kro|on)\b|\bmy (?:number|no\.?|whatsapp|email)\b|\bmera (?:number|no)\b", re.I)
