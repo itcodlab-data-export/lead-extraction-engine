@@ -77,8 +77,21 @@ export class ApiError extends Error {
 }
 
 export const token = {
-  get(): string | null { try { return window.sessionStorage.getItem(TOKEN_KEY); } catch { return null; } },
-  set(v: string | null) { try { if (v) window.sessionStorage.setItem(TOKEN_KEY, v); else window.sessionStorage.removeItem(TOKEN_KEY); } catch { /* storage unavailable */ } },
+  // Kept in localStorage so one sign-in works in every tab and survives a browser restart until the token expires (30 days, server-set).
+  // A token left in sessionStorage by the older build is moved over once.
+  get(): string | null {
+    try {
+      const old = window.sessionStorage.getItem(TOKEN_KEY);
+      if (old) { window.localStorage.setItem(TOKEN_KEY, old); window.sessionStorage.removeItem(TOKEN_KEY); }
+      return window.localStorage.getItem(TOKEN_KEY);
+    } catch { return null; }
+  },
+  set(v: string | null) {
+    try {
+      window.sessionStorage.removeItem(TOKEN_KEY);
+      if (v) window.localStorage.setItem(TOKEN_KEY, v); else window.localStorage.removeItem(TOKEN_KEY);
+    } catch { /* storage unavailable */ }
+  },
 };
 
 async function req<T>(path: string, init: RequestInit = {}): Promise<T> {

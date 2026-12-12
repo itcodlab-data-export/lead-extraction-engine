@@ -20,8 +20,19 @@ def _secret():
     if len(s) < 32: raise AuthError("server auth not configured")
     return s
 
-def issue(user_id, tenant_id, role, ttl_minutes=60):
+MAX_SESSION_MIN = 43200                  # 30 days: owner asked for a dashboard that does not log out every hour
+
+def session_minutes():
+    """Dashboard sign-in lifetime in minutes: SIGNAL_SESSION_TTL_MIN (default 30 days), clamped to 5 min .. 30 days."""
+    try:
+        v = int(os.environ.get("SIGNAL_SESSION_TTL_MIN", "") or MAX_SESSION_MIN)
+    except ValueError:
+        v = MAX_SESSION_MIN
+    return max(5, min(v, MAX_SESSION_MIN))
+
+def issue(user_id, tenant_id, role, ttl_minutes=None):
     if role not in ROLES: raise ValueError("bad role")
+    if ttl_minutes is None: ttl_minutes = session_minutes()
     now = dt.datetime.now(dt.timezone.utc)
     claims = {"sub": str(user_id), "tid": str(uuid.UUID(str(tenant_id))), "role": role, "iss": ISSUER, "aud": AUDIENCE,
               "iat": now, "exp": now + dt.timedelta(minutes=ttl_minutes), "jti": secrets.token_hex(8)}

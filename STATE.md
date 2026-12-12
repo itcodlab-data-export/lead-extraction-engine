@@ -94,3 +94,4 @@ Faiz: (1) add the approval line (see blocker 1) at the bottom of CHANGELOG.md on
 - 2026-12-12 Signal: lead quality score + email verification status on every lead, re-discovered leads refresh in place, tenant domain suppressions (migration 009).
 - 2026-12-12 Signal: run reliability (circuit breaker, drop-reason counters, heartbeat/stalled flag, safe 500 body).
 - 2026-12-12 Signal: Slice 4 screens (filtered export, score drawer, campaign drop reasons, real-data insights).
+- 2026-12-13 Signal long dashboard session (30 days, all tabs); see docs/signal/CHANGELOG.md.
