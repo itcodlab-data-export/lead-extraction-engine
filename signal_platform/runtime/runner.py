@@ -28,6 +28,7 @@ def _stream(name, i, trk, res, rnd=0, skip=()):
         except BaseException as e: box["e"] = e
         finally: feed.done = True
     th = threading.Thread(target=work, daemon=True, name="b2b-fetch"); th.start()
+    trk.feed_drops = feed.stats["drops"]
     try:
         while True:
             st, c0 = feed.stats, trk.carry
@@ -38,6 +39,8 @@ def _stream(name, i, trk, res, rnd=0, skip=()):
                 if feed.done and feed.q.empty(): break
     finally:
         for k in trk.carry: trk.carry[k] += feed.stats[k]    # next round adds on top of this round's funnel
+        for k, v in dict(feed.stats["drops"]).items(): trk.drop(k, v)
+        trk.feed_drops = {}
         feed.cancel = True                           # target reached / paused / crashed: stop crawling immediately
     th.join(timeout=5)
     if "e" in box: raise box["e"]
@@ -85,13 +88,14 @@ def _pause_requested(conn, tid, cid, token):
             sm.transition(c, cid, token, "PAUSE_REQUESTED", "PAUSED"); return True
     return False
 
-def _finish(conn, tid, cid, tok, hold, accepted, target, any_ok):
+def _finish(conn, tid, cid, tok, hold, accepted, target, any_ok, drops=None):
     end = "SUCCEEDED" if accepted >= target else ("PARTIAL_SUCCESS" if any_ok else "FAILED")
     with session.tenant_tx(conn, tid, "SYSTEM") as c:
         tok = sm.transition(c, cid, tok, "RUNNING", "FINALIZING")
         sm.transition(c, cid, tok, "FINALIZING", end)
         back = credits.release_unused_hold(c, tid, hold, settled=True)
-        journal.emit_event(c, tid, "campaign.finished", {"state": end, "accepted": accepted, "credits_returned": back}, cid)
+        journal.emit_event(c, tid, "campaign.finished", {"state": end, "accepted": accepted, "credits_returned": back,
+                                                             "drop_reasons": drops or {}}, cid)
     return end
 
 def run_campaign(conn, tid, cid, token, worker_id="w1", redis=None):
@@ -128,6 +132,7 @@ def run_campaign(conn, tid, cid, token, worker_id="w1", redis=None):
                 if rnd: trk.update("Discovering Queries", f"Round {rnd + 1}: {ctx['target'] - ctx['accepted']} leads still needed", force=True)
                 for res in _items(conn, ctx, name, _stream(name, i, trk, res_, rnd, skip), match, need):
                     ctx["accepted"] += res.get("status") == "ACCEPTED"; rej += res.get("status") == "REJECTED"
+                    if res.get("status") in ("REJECTED", "DUPLICATE_ITEM"): trk.drop(progress.REASON.get(res.get("reason") or res["status"]))
                     trk.update("Scoring Intent & Saving", f"{ctx['accepted']} of {ctx['target']} leads saved", leads_accepted=ctx["accepted"], leads_rejected=rej)
                     if not leases.heartbeat(conn, tid, cid, worker_id, token): return None
                     if _pause_requested(conn, tid, cid, token): return "PAUSED"
@@ -136,14 +141,14 @@ def run_campaign(conn, tid, cid, token, worker_id="w1", redis=None):
                 if name not in ls.ICP_CONNECTORS or ctx["accepted"] >= ctx["target"] or time.time() > ctx["deadline"] or dry >= 3 or rnd >= MAX_ROUNDS: break
             if name in ls.ICP_CONNECTORS:            # paid-search state for the UI badge; the run itself already switched to free feeds
                 search_status.mark(redis, quota.state() if os.environ.get("SERPER_API_KEY", "").strip() else "NO_KEY")
-                if quota.exhausted(): trk.event("Paid search quota spent: using free public feeds")
+                if quota.exhausted(): trk.event("Paid search quota spent: using free public feeds"); trk.drop("serper_quota")
                 used = res_.get("provider") or quota.provider()
                 trk.s["discovery_provider_used"] = used; trk.update(force=True)
                 with session.tenant_tx(conn, tid, "SYSTEM") as c:
                     journal.emit_event(c, tid, "connector.discovery", {"connector": name, "discovery_provider_used": used}, cid)
             err = res_["err"]
             _run_row(conn, tid, cid, name, "FAILED" if err else "DONE", err, rid); any_ok = any_ok or not err
-        end = _finish(conn, tid, cid, token, ctx["hold"], ctx["accepted"], ctx["target"], any_ok)
+        end = _finish(conn, tid, cid, token, ctx["hold"], ctx["accepted"], ctx["target"], any_ok, trk.drops())
         trk.finish(end != "FAILED")
         return end
     except sm.StaleFencing:

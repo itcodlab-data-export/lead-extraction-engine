@@ -12,6 +12,8 @@ from signal_platform.connectors.b2c_public_intent.profile import NAME
 log = logging.getLogger("signal.b2c")
 HARD = ("portal", "seller", "offgeo", "stale")          # rejected before the buyer-intent / score check
 ENGINE_QUERIES = 24                                     # polite cap on keyless public-search queries per round
+DROP_MAP = {"portal": "broker_spam", "seller": "broker_spam", "offgeo": "off_geo", "stale": "low_score", "no_intent": "low_score",
+            "low_score": "low_score"}                    # classify rejection -> runtime/progress.DROPS key
 
 def _age(p, now):
     return dates.age_days(p["date"], now) if p.get("date") else (p["cap_days"] * 0.6 if p.get("cap_days") else 400.0)
@@ -60,6 +62,7 @@ def fetch(icp, deadline, s=None, workers=10, sink=None, rnd=0, skip=()):
             n[why] += 1
             if sink:
                 sink.stats["crawled"] += 1; sink.stats["contacts"] += why not in HARD; sink.stats["filtered_out"] += why != "ok"
+                if why in DROP_MAP and "drops" in sink.stats: sink.stats["drops"][DROP_MAP[why]] += 1
             if lead:
                 sigs.append(signal.build(prof, lead, icp))
                 if sink: sink.put(sigs[-1])

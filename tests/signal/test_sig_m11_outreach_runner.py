@@ -78,7 +78,7 @@ def test_progress_endpoint_idle_and_tenant_isolation(world, db, monkeypatch):  #
 def test_progress_tracker_is_rate_limited_and_survives_redis_down():
     r = FakeRedis(); t = progress.Tracker(r, "t", "c", 10, min_gap=60)
     for i in range(20): t.update("Crawling Sites & Contacts", "x", leads_accepted=i % 3)
-    assert r.writes == 2          # one pipeline = progress key + active key
+    assert r.writes == 3          # one pipeline = progress key + heartbeat key + active key
     class Dead:
         def pipeline(self): raise OSError("down")
     progress.Tracker(Dead(), "t", "c", 5).update("Queued", force=True); progress.Tracker(None, "t", "c", 5).finish(True)

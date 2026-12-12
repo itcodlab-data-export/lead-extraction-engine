@@ -1,6 +1,7 @@
 """FastAPI gateway. Run: SIGNAL_APP_DSN=... JWT_SECRET=... uvicorn signal_platform.api.app:create_app --factory"""
 import contextlib, logging, os
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from signal_platform import __version__
 from signal_platform.api import deps, routes_core, routes_campaigns, routes_stream, routes_leads, routes_data, routes_admin, routes_dev, routes_insights, routes_integrations, routes_crm, routes_clients, routes_runs
@@ -34,6 +35,12 @@ def create_app(settings=None, redis=None):
                        allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "Last-Event-ID"])
     for r in (routes_core, routes_campaigns, routes_stream, routes_leads, routes_data, routes_admin, routes_dev, routes_insights, routes_integrations, routes_crm, routes_clients, routes_runs):
         app.include_router(r.router)
+
+    @app.exception_handler(Exception)
+    async def _internal(request: Request, exc: Exception):
+        """Unexpected errors: fixed body, no message / stack / DSN / host ever leaves the API; only the type is logged."""
+        log.error("unhandled %s on %s %s", type(exc).__name__, request.method, request.url.path)
+        return JSONResponse({"detail": "Internal error"}, status_code=500)
 
     @app.get("/healthz")
     def healthz():

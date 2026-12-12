@@ -23,3 +23,10 @@ else:
         h.setup()
         yield h
         h.teardown()
+
+    @pytest.fixture(autouse=True)
+    def _fresh_circuit_breaker():
+        """The per-host circuit breaker is process-wide state: each test starts with every host closed."""
+        from signal_platform.adapters import b2b_http
+        b2b_http.breaker_reset()
+        yield

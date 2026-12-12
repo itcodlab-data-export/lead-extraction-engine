@@ -35,21 +35,26 @@ def trigger(text):
     snip = " ".join(text[max(0, m.start() - 70): m.end() + 90].split())
     return (20, 25, 30)[len(hits) - 1], t, snip, len(hits)
 
-def judge(icp, cc, cand, got):
-    """Returns {type, snippet, score, segment, phone, email} for an outreach-ready buyer, else None."""
+def judge(icp, cc, cand, got, why=None):
+    """Returns {type, snippet, score, segment, phone, email, seg_pts, tr_pts} for an outreach-ready buyer, else None. When `why` (a list)
+    is given, a rejection appends its drop reason (runtime/progress.DROPS key)."""
+    def no(reason):
+        if why is not None: why.append(reason)
     d = web.domain(got.get("website") or cand["root"])
     phone = got.get("phone") or web.e164(cand.get("phone") or "")
     text = " ".join((got.get("title", ""), got.get("text", ""), got.get("body", ""), cand.get("snippet", ""), cand.get("addr", ""), d))
     name = got.get("name") or re.split(r"\s[|\-–:]\s", got.get("title", ""))[0]
     email = got["email"] if filt.mailbox_ok(got.get("email", ""), d) else ""
-    if not (email or phone): return None
-    if filt.is_directory(text, d, name) or filt.is_seller(icp, d, name, text): return None
+    if not (email or phone): return no("no_contact")
+    if filt.is_directory(text, d, name): return no("directory_domain")
+    if filt.is_seller(icp, d, name, text): return no("competitor")
     own = (got.get("title", ""), name, d, got.get("text", ""), got.get("body", ""))
-    if ident.intermediary(*own) or not ident.fit(icp, *own): return None    # the segment must describe the company itself
-    if not geo.proof(cc, d, text, phone): return None
+    if ident.intermediary(*own): return no("broker_spam")
+    if not ident.fit(icp, *own): return no("low_score")            # the segment must describe the company itself
+    if not geo.proof(cc, d, text, phone): return no("off_geo")
     seg_pts, seg = segment_fit(icp, text)
     tr_pts, typ, snip, _ = trigger(text)
-    if not (seg_pts and tr_pts): return None
+    if not (seg_pts and tr_pts): return no("low_score")
     score = seg_pts + tr_pts + 20 + (20 if email else 12)
     return {"type": typ, "snippet": snip, "score": score, "segment": seg, "phone": phone, "email": email, "icp": icp, "text": text,
-            "seg_pts": seg_pts, "tr_pts": tr_pts} if score >= THRESHOLD else None
+            "seg_pts": seg_pts, "tr_pts": tr_pts} if score >= THRESHOLD else no("low_score")
