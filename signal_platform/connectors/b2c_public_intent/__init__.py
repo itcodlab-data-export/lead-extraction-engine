@@ -5,38 +5,54 @@ databases, and never extracts or guesses a consumer's private email or phone. Pu
 import collections, datetime as dt, logging, time
 from concurrent.futures import ThreadPoolExecutor
 from signal_platform.adapters import b2b_http as http
-from signal_platform.adapters import search_quota as quota
-from signal_platform.connectors.b2c_public_intent import classify, dates, engines, news, platforms, profile, queries, reddit, serper, signal
+from signal_platform.adapters import provider_waterfall as pw, search_quota as quota
+from signal_platform.connectors.b2c_public_intent import classify, dates, engines, extra_search, news, platforms, profile, queries, reddit, serper, signal, youtube
 from signal_platform.connectors.b2c_public_intent.profile import NAME
 
 log = logging.getLogger("signal.b2c")
-HARD = ("portal", "seller", "offgeo", "stale")          # rejected before the buyer-intent / score check
+HARD = ("portal", "video", "uploader", "seller", "offgeo", "stale")   # rejected before the buyer-intent / score check
 ENGINE_QUERIES = 24                                     # polite cap on keyless public-search queries per round
-DROP_MAP = {"portal": "broker_spam", "seller": "broker_spam", "offgeo": "off_geo", "stale": "low_score", "no_intent": "low_score",
-            "low_score": "low_score"}                    # classify rejection -> runtime/progress.DROPS key
+DROP_MAP = {"portal": "broker_spam", "video": "broker_spam", "uploader": "broker_spam", "seller": "broker_spam", "offgeo": "off_geo",
+            "stale": "low_score", "generic": "low_score", "no_intent": "low_score", "low_score": "low_score"}                    # classify rejection -> runtime/progress.DROPS key
 
 def _age(p, now):
     return dates.age_days(p["date"], now) if p.get("date") else (p["cap_days"] * 0.6 if p.get("cap_days") else 400.0)
 
 def _collect(s, prof, cc, rnd, ok, workers, sink, allow=()):
+    """Waterfall: Serper (freshest tier first) -> DuckDuckGo -> Brave / Tavily (only with a key) -> Google News RSS; then the community miners
+    (Reddit threads + their comments, YouTube comments via the official API when a key exists). 402 / 429 / timeout moves to the next provider."""
     items, posts, use = queries.build(prof, rnd, 36), [], (lambda p: not allow or p in allow)   # allow: wave plan providers
-    for tbs in (serper.TIERS if use("serper") else ()):                             # freshest first: past 30 days, then past 12 months
-        if not ok() or not items: break
-        posts += serper.search(s, items[0][0], cc, tbs)  # one probe first: a spent key costs one request, not one per query
-        if quota.exhausted(): break
+    stats = sink.stats.setdefault("waterfall", {}) if sink else {}
+    wf = pw.Waterfall([("serper", None)], stats)
+    for tbs in (serper.TIERS if use("serper") and serper.key() else ()):            # freshest first: past 30 days, then past 12 months
+        if not ok() or not items or "serper" in wf.down: break
+        code, res = serper.search_status(s, items[0][0], cc, tbs)      # one probe first: a spent key costs one request, not one per query
+        if wf.record("serper", code, len(res)): break
+        posts += res
         with ThreadPoolExecutor(workers) as ex:
-            for res in ex.map(lambda it: serper.search(s, it[0], cc, tbs) if ok() else [], items[1:]): posts += res
+            for code, res in ex.map(lambda it: serper.search_status(s, it[0], cc, tbs) if ok() and "serper" not in wf.down else (200, []), items[1:]):
+                wf.record("serper", code, len(res)); posts += res
         if sink: sink.stats["candidates"] = len(posts)
-    if sink: sink.stats["provider"] = "serper" if posts else ("direct_free_feeds" if use("ddg") or use("news_rss") else "reddit")
-    if not posts and ok() and (use("ddg") or use("news_rss")):                               # Serper gave nothing (no key, quota spent, API error): Rs 0 direct public feeds
-        log.warning("b2c serper empty (%s): direct public feeds", "SERPER_QUOTA_EXHAUSTED" if quota.exhausted() else "no results")
+    if not posts and ok():                                                          # Serper gave nothing (no key, quota spent, API error)
+        log.warning("b2c serper empty (%s): free / keyed fallbacks", "SERPER_QUOTA_EXHAUSTED" if quota.exhausted() else "no results")
+        fall = pw.Waterfall([("ddg", (lambda q: (200, engines.search_posts(s, q, cc))) if use("ddg") else None),
+                             ("brave", extra_search.brave(s) if use("ddg") else None), ("tavily", extra_search.tavily(s) if use("ddg") else None)], stats)
         with ThreadPoolExecutor(min(workers, 4)) as ex:
-            for res in ex.map(lambda it: engines.search_posts(s, it[0], cc) if ok() and use("ddg") else [], items[:ENGINE_QUERIES]): posts += res
+            for _n, res in ex.map(lambda it: fall.search(it[0]) if ok() and fall.live() else (None, []), items[:ENGINE_QUERIES]): posts += res
         if sink: sink.stats["candidates"] = len(posts)
-        if ok() and use("news_rss"): posts += news.collect(s, prof, ok)
-    if ok() and use("reddit"): posts += reddit.collect(s, prof, rnd, ok)
+        if ok() and use("news_rss"):
+            got = news.collect(s, prof, ok); wf.record("news_rss", 200, len(got)); posts += got
+    if ok() and use("reddit"):
+        got = reddit.collect(s, prof, rnd, ok); wf.record("reddit", 200, len(got)); posts += got
+    if ok() and use("reddit"):
+        got = reddit.comments(s, posts, ok); wf.record("reddit_comments", 200, len(got)); posts += got
+    if ok() and use("reddit") and youtube.key():                                    # same community wave; official API only
+        code, got = youtube.collect(s, prof, rnd, ok); wf.record("youtube", code or 0, len(got)); posts += got
+    if sink:
+        used = [n for n, st in stats.items() if st["posts"]]
+        sink.stats["provider"] = "+".join(used) if used else ("direct_free_feeds" if use("ddg") or use("news_rss") else "reddit")
     best = {}
-    for p in posts:                                      # one entry per thread: keep the one with a real date
+    for p in posts:                                      # one entry per thread / comment: keep the one with a real date
         k = platforms.canon(p["url"])
         if k not in best or (p.get("date") and not best[k].get("date")): best[k] = p
     return list(best.values())

@@ -44,7 +44,8 @@ def test_serper_empty_falls_back_to_public_result_pages(monkeypatch):
     assert all("99acres" not in u and "10.0.0.7" not in u for u in urls)
     assert not any("bing.com" in c for c in calls)
     assert 0 < sum("duckduckgo.com/html" in c for c in calls) <= b2c.ENGINE_QUERIES
-    assert not any(c.startswith("https://www.reddit.com/r/nagpur/comments") for c in calls)    # result pages are never fetched
+    assert all(".json?" in c for c in calls if c.startswith("https://www.reddit.com/r/nagpur/comments"))  # M23: only Reddit's public comment JSON, never the HTML page
+    assert not any(c.startswith("https://www.quora.com") for c in calls)                                                   # other result pages are never fetched
     for s in sigs:
         assert s["contact"].get("email") is None and s["contact"].get("phone") is None
 

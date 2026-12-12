@@ -72,3 +72,10 @@ def note_provider(cp, name, provider, accepted_delta, seconds):
     st = cp["provider_state"].setdefault(provider, {"bursts": 0, "accepted": 0, "seconds": 0})
     st["bursts"] += 1; st["accepted"] += int(accepted_delta); st["seconds"] += int(seconds)
     st["last_connector"] = name; st["at"] = int(time.time())
+
+def note_waterfall(cp, stats):
+    """Add one burst's per-provider waterfall counters (calls / posts / fails / last status) to the checkpoint. Counts only."""
+    for prov, st in (stats or {}).items():
+        agg = cp["provider_state"].setdefault("waterfall", {}).setdefault(str(prov)[:24], {"calls": 0, "posts": 0, "fails": 0, "last": None})
+        for k in ("calls", "posts", "fails"): agg[k] += int(st.get(k) or 0)
+        agg["last"] = st.get("last")
