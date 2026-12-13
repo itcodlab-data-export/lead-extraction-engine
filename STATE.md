@@ -103,3 +103,4 @@ Faiz: (1) add the approval line (see blocker 1) at the bottom of CHANGELOG.md on
 - 2026-12-13 Signal Slice S3: lead quality check after every run, Mark Scrap & Learn, learned skip patterns, QA metrics (migration 011) (docs/signal/STATE.md).
 - 2026-12-13 Signal Slice F1: B2C comments inherit the video / thread's city, locality, topic and budget; buyer-first YouTube search; per-provider funnel (docs/signal/STATE.md).
 - 2026-12-13 Signal Slice F2: B2B core-niche gate in scorer + QA auditor (off_industry), QA recheck of passed B2B leads (docs/signal/STATE.md).
+- 2026-12-13 Signal Slice F3: manual GitHub Actions bulk worker (1-8 shards, numeric-only logs, TLS only) (docs/signal/STATE.md).
