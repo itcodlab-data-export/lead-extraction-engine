@@ -25,7 +25,8 @@ def search(s, q, cc):
 def candidates(icp, s, cc, ok, rnd=0, limit=QUERIES):
     """Deduplicated [{root, city, seg, snippet, link}] like serper.candidates; [] without a key."""
     if not key(): return []
-    items = [(q, city, seg) for kind, q, city, seg in queries.build(icp, cap=limit * 3, start=rnd * limit * 3) if kind in ("search", "places")][:limit]
+    pool = [(q, city, seg) for kind, q, city, seg in queries.build(icp, cap=10_000) if kind in ("search", "places")]
+    items = [pool[(rnd * limit + j) % len(pool)] for j in range(min(limit, len(pool)))]     # each burst: the next `limit` unused queries
     out, seen = [], set()
     for q, city, seg in items:
         if not ok(): break
