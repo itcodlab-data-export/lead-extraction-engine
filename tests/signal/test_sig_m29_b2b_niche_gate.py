@@ -99,3 +99,14 @@ def test_recheck_reaudits_passed_b2b_rows(db):
         rows = {r["name"]: (r["qa_status"], r["qa_reason"]) for r in t.execute(
             "SELECT co.name, ct.qa_status, ct.qa_reason FROM contacts ct JOIN companies co ON co.id = ct.company_id").fetchall()}
     assert rows == {"CN Chem Shop": ("scrap", "off_industry"), "Tubby Toys": ("passed", "ok")}
+
+
+def test_multiword_segment_needs_most_of_its_core_words():
+    icp = {"target_buyer_segments": ["Real Estate Builders", "Kids Play Zone Operators"]}
+    assert niche.phrases(icp) == [["real", "estate", "builders"], ["kids", "play", "zone", "operators"]]
+    assert not niche.matches(icp, "Real value construction supply, wholesale")                 # a lone "real" is not the segment
+    assert niche.matches(icp, "Leading real estate developers and builders") and niche.matches(icp, "Indoor kids play zone")
+    assert niche.off_industry(icp, "Site Supply", "Site Supply: real value wholesale", "sitesupply.example.com")
+    row = {"email": "a@x.example.com", "phone": None, "domain": "sitesupply.example.com", "company": "Site Supply", "lead_score": 70,
+           "outreach": {"evidence_snippet": "real value, wholesale rates", "matched_terms": ["wholesale"]}}
+    assert qa.verdict(row, PF, icp=icp) == ("scrap", "off_industry", None)
