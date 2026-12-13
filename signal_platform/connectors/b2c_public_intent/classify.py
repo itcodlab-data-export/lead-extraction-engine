@@ -73,6 +73,8 @@ def judge(prof, post, now=None):
     strong = lx.FIRST_PERSON.search(t) or lx.SEEKING.search(t)
     if seller >= 2 or (seller == 1 and not (ask and strong)): return "seller", None
     if any(host == d or host.endswith("." + d) for d in lx.PUBLISHERS) and not lx.BUYER_ASK.search(t): return "seller", None   # promo video / page post
+    if platforms.name(url) == "Forum" and (lx.ARTICLE.search(f"{post.get('title') or ''} {post.get('snippet') or ''}") or not lx.BUYER_ASK.search(t)):
+        return "seller", None                                   # unknown site (not a discussion platform): only a first-person buyer question counts
     if not ask or not sc.words(t, prof["core"]): return "no_intent", None
     fit, budget, asset = sc.fit(prof, t, places)
     fresh, stg = sc.freshness(age), sc.stage(t)

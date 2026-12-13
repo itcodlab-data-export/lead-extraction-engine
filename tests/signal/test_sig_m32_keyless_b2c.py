@@ -113,3 +113,16 @@ def test_b2b_signal_carries_first_party_place_text():
     sig = d._signal("Acme", {"city": "Pune, Maharashtra", "addr": "Baner, Pune"}, {"website": "https://acme-builders.in"},
                     {"segment": "builders", "type": "launch", "snippet": "s", "score": 5, "email": None, "phone": None, "icp": {}, "text": "About us PUNE"})
     assert "baner, pune" in sig["place_text"] and "about us pune" in sig["place_text"]
+
+# ---------- B2C: a property site's own article is never a buyer (B3 live leak) ----------
+def test_unknown_site_article_is_seller_but_first_person_question_counts():
+    from signal_platform.connectors.b2c_public_intent import classify, profile
+    prof = profile.build({"country_code": "IN", "target_locations": ["Nagpur, Maharashtra"], "target_keywords": ["plot in Nagpur under 24 lakh", "flat in Nagpur"],
+                          "sub_niche": "land_plots_flats", "industry_pack": "in_home_construction"})
+    blog = {"url": "https://acme-realty.example.in/blog/post-1", "title": "# Future of Property Investment in Nagpur",
+            "snippet": "## Why Besa and Manish Nagar are the best areas to invest in Nagpur. Plot prices range from 20 lakh.", "date": None, "cap_days": 365}
+    assert classify.judge(prof, blog)[0] == "seller"
+    guide = {**blog, "title": "Manish Nagar property prices", "snippet": "When comparing a flat in Nagpur, buyers should inspect the property."}
+    assert classify.judge(prof, guide)[0] == "seller"
+    ask = {**blog, "title": "Plot in Nagpur", "snippet": "I am looking for a plot in Nagpur near Besa, budget 24 lakh. Which area is better?"}
+    assert classify.judge(prof, ask)[0] == "ok"
