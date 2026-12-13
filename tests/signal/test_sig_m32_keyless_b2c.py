@@ -92,3 +92,24 @@ def test_bulk_worker_maps_hmac_keys_by_name():
     wf = (pathlib.Path(__file__).resolve().parents[2] / ".github/workflows/signal_bulk_worker.yml").read_text()
     for name in ("CONTACT_LOCK_HMAC_KEY", "ERASURE_HMAC_KEY"):
         assert name + ": ${{ secrets." + name + " }}" in wf
+
+# ---------- B2B state / city proof (F9) ----------
+def test_b2b_geo_stamps_only_what_the_site_shows():
+    from signal_platform.runtime import runner
+    geo = {"state_slug": "maharashtra", "city_slug": None}
+    locs = ["Nagpur, Maharashtra", "Pune, Maharashtra", "Maharashtra, India"]
+    assert runner.b2b_geo({"place_text": "office: baner road, pune 411045"}, geo, locs) == {"state_slug": "maharashtra"}
+    assert runner.b2b_geo({"place_text": "registered office mumbai, maharashtra"}, geo, locs) == {"state_slug": "maharashtra"}
+    assert runner.b2b_geo({"place_text": "showroom in indore, madhya pradesh"}, geo, locs) == {}
+    assert runner.b2b_geo({"place_text": "punekar"}, geo, locs) == {}              # whole words only
+    assert runner.b2b_geo({}, geo, locs) == {}
+    city = {"state_slug": "maharashtra", "city_slug": "nagpur"}
+    assert runner.b2b_geo({"place_text": "wardha road, nagpur"}, city, locs) == {"state_slug": "maharashtra", "city_slug": "nagpur"}
+    assert runner.b2b_geo({"place_text": "pune"}, city, locs) == {"state_slug": "maharashtra"}
+    assert runner.b2b_geo({"place_text": "anything"}, {"state_slug": None, "city_slug": None}, locs) == {}
+
+def test_b2b_signal_carries_first_party_place_text():
+    from signal_platform.adapters import b2b_discovery as d
+    sig = d._signal("Acme", {"city": "Pune, Maharashtra", "addr": "Baner, Pune"}, {"website": "https://acme-builders.in"},
+                    {"segment": "builders", "type": "launch", "snippet": "s", "score": 5, "email": None, "phone": None, "icp": {}, "text": "About us PUNE"})
+    assert "baner, pune" in sig["place_text"] and "about us pune" in sig["place_text"]

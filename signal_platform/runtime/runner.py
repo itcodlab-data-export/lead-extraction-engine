@@ -3,7 +3,7 @@ waves (precision, expansion, secondary providers, sweep; see runtime/waves + cam
 run source (SSRF-pinned) -> ICP filter -> enrich (public signals only, NO SMTP probing) -> atomic settle (7 gates, locks, 1 credit per
 accepted lead) -> checkpoint -> FINALIZING -> terminal state + unused credits released. Zero fake data: an item with no real contact
 is rejected at 0 credits. A requeued campaign resumes from its checkpoint (same wave, same cursor)."""
-import os, queue, threading, time
+import os, queue, re, threading, time
 from signal_platform.db import session, state_machine as sm, credits, journal, settle
 from signal_platform.runtime import leases, icp, reaper, progress, search_status, waves, campaign_planner, qa_learning as ql, qa_auditor_worker
 from signal_platform.security import source_registry as reg
@@ -68,6 +68,19 @@ def _missing(cand, need, b2c=False):
     if "website" in need and not cand.get("company_domain"): return "MISSING_WEBSITE"
     return None
 
+def _words(v): return " ".join(re.sub(r"[^a-z]+", " ", str(v or "").lower()).split())
+
+def b2b_geo(sig, geo, locs=()):
+    """Campaign state / city slugs a B2B lead PROVES on its own site or listing (sig['place_text']): the state name, or a target city that the
+    brief places in that state; the city name for city_slug. Unproven slugs stay unset, so settlement still rejects the lead as GEO."""
+    text, out = f" {_words(sig.get('place_text'))} ", {}
+    st, city = _words(geo.get("state_slug")), _words(geo.get("city_slug"))
+    if st:
+        towns = [_words(l.split(",")[0]) for l in (locs or []) if st in _words(l) and _words(l.split(",")[0]) != st]
+        if f" {st} " in text or any(t and f" {t} " in text for t in towns): out["state_slug"] = geo["state_slug"]
+    if city and f" {city} " in text: out["city_slug"] = geo["city_slug"]
+    return out
+
 def _items(conn, ctx, name, signals, match, need):
     """Yield settle results for each real candidate; stops early when ctx['accepted'] reaches the target."""
     tid, cid, tok, hold = ctx["tid"], ctx["cid"], ctx["tok"], ctx["hold"]
@@ -90,6 +103,7 @@ def _items(conn, ctx, name, signals, match, need):
             if why: yield settle.settle_rejected_item_atomic(conn, tid, cid, tok, name, iid, n, why); continue
             if ctx["accepted"] >= ctx["target"]: return
             if b2c: cand.update(lead_mode="B2C", **{k: v for k, v in ctx.get("geo", {}).items() if v})   # classifier kept only in-geo buyers
+            else: cand.update(b2b_geo(sig, ctx.get("geo") or {}, ctx.get("locs") or ()))           # B2B: only the state / city its own pages show
             yield settle.settle_accepted_item_atomic(conn, tid, cid, tok, hold, name, iid, n, cand)
 
 def _pause_requested(conn, tid, cid, token):
@@ -141,7 +155,7 @@ def run_campaign(conn, tid, cid, token, worker_id="w1", redis=None):
         need, match = set(i.get("required_contact_fields") or []), icp.build(i)
         tgt = min(int(i.get("target_lead_count") or hold["reserved_amount"]), hold["reserved_amount"])
         ctx = {"tid": tid, "cid": cid, "tok": token, "hold": hold["id"], "accepted": 0, "deadline": time.time() + waves.run_seconds(tgt, MAX_SEC), "target": tgt,
-               "geo": {"state_slug": row["state_slug"], "city_slug": row["city_slug"]}}
+               "geo": {"state_slug": row["state_slug"], "city_slug": row["city_slug"]}, "locs": list(i.get("target_locations") or [])}
         plan = campaign_planner.plan(i, i.get("mode"), [n for n in names if n in ls.ICP_CONNECTORS], i.get("max_waves"), ctx["target"])
         if not cp or cp.get("stop_reason"): cp = waves.fresh(plan["total_waves"])
         ctx["accepted"] = max(int(cp["accepted_count"]), _accepted_so_far(conn, tid, cid))   # resume: earlier waves' leads count
