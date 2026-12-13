@@ -84,26 +84,39 @@ def _stats(s, vids):
     if code != 200: return {}
     return {it.get("id"): int(((it or {}).get("statistics") or {}).get("commentCount") or 0) for it in (data or {}).get("items") or []}
 
-def collect(s, prof, rnd, ok, videos=8, pages=2, searches=3):
-    """(status, posts): viewer comments from the campaign's own property videos. Status 0 / 403 / 429 lets the waterfall move on."""
-    if not key(): return None, []
+ORDERS = ("relevance", "viewCount", "date")    # viewCount finds the busy containers, where most buyer questions are asked
+BUSY = 50                                      # a container with this many comments or more is mined deeper
+
+def discover_containers(s, prof, rnd, ok, videos=8, searches=3):
+    """Auto-container discovery: (status, [video]) for the campaign's own place + property videos (container_ok), each with its `comments`
+    count, most comments first; zero-comment videos are dropped. Searches rotate relevance / viewCount / date over the buyer-first queries;
+    videos.list (1 unit per 50 ids) gives the counts. When it fails every container is kept with an unknown count."""
     after = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=365)).strftime("%Y-%m-%dT%H:%M:%SZ")
     vids, code = {}, None
     for i, q in enumerate(search_queries(prof, rnd, searches)):
         if not ok(): break
-        code, data = _get(s, "search", part="snippet", type="video", order="relevance" if i % 2 == 0 else "date", maxResults=videos, q=q,
+        code, data = _get(s, "search", part="snippet", type="video", order=ORDERS[i % len(ORDERS)], maxResults=videos, q=q,
                           publishedAfter=after, **({"regionCode": prof["country"]} if prof["country"] else {}))
         if code != 200: break
         for v in parse_videos(data):
             if container_ok(prof, v): vids.setdefault(v["id"], v)
     if not vids: return code, []
     counts = _stats(s, vids)
+    found = [{**v, "comments": counts.get(v["id"])} for v in vids.values() if counts.get(v["id"], 1) > 0]
+    return 200, sorted(found, key=lambda v: -(v["comments"] if v["comments"] is not None else 1))
+
+def collect(s, prof, rnd, ok, videos=8, pages=2, searches=3):
+    """(status, posts): viewer comments (&lc= permalinks) from the discovered containers, busiest first; a busy container (BUSY+ comments)
+    gets 3 extra comment pages. Status 0 / 403 / 429 lets the waterfall move on."""
+    if not key(): return None, []
+    code, vids = discover_containers(s, prof, rnd, ok, videos, searches)
+    if not vids: return code, []
     out = []
-    for v in [v for v in vids.values() if counts.get(v["id"], 1) > 0][:videos * searches]:
+    for v in vids[:videos * searches]:
         tok = None
-        for _ in range(pages):
+        for _ in range(pages + (3 if (v.get("comments") or 0) >= BUSY else 0)):
             if not ok(): break
-            c, d = _get(s, "commentThreads", part="snippet", videoId=v["id"], maxResults=50, order="time", textFormat="plainText", **({"pageToken": tok} if tok else {}))
+            c, d = _get(s, "commentThreads", part="snippet", videoId=v["id"], maxResults=100, order="time", textFormat="plainText", **({"pageToken": tok} if tok else {}))
             if c != 200: break
             out += parse_comments(d, v); tok = d.get("nextPageToken")
             if not tok: break

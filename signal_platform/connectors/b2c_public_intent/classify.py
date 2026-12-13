@@ -33,7 +33,7 @@ def _comment(prof, post, now, url):
     if _other_city(prof, t): return "offgeo", None
     places = sc.words(t, prof["corridors"]) + sc.words(t, prof["cities"]) or sc.words(pt, prof["corridors"]) + sc.words(pt, prof["cities"])
     if not places: return "offgeo", None
-    ask = buyer or lx.BUYER_ASK.search(t) or lx.ACTIVE.search(t) or (lx.SEEKING.search(t) and lx.FIRST_PERSON.search(t))
+    ask = buyer or lx.BUYER_ASK.search(t) or lx.ACTIVE.search(t) or (lx.SEEKING.search(t) and lx.FIRST_PERSON.search(t)) or lx.short_ask(t)
     if not ask: return "no_intent", None
     if not (sc.words(t, prof["core"]) or sc.words(pt, prof["core"])): return "no_intent", None
     both = f"{pt}. {t}"

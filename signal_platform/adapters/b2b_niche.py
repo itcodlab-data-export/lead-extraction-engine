@@ -16,7 +16,21 @@ GENERIC = frozenset({
 OTHER_INDUSTRY = re.compile(
     r"\b(?:chem(?:ical)?s?|pharma\w*|drugs?|medicines?|foods?|spices?|masala|grocer\w*|rice|flour|dal|edible oils?|beverages?|dairy|"
     r"textiles?|fabrics?|yarns?|garments?|steel|iron|metals?|alloys?|cement|plastics? (?:raw|granules?)|polymers?|fertili[sz]ers?|pesticides?|"
-    r"agro|seeds?|petro\w*|lubricants?|auto ?parts|tyres?|electricals?|hardware|paints?|solar|logistics|freight|packaging)\b", re.I)
+    r"agro|seeds?|petro\w*|lubricants?|auto ?parts|tyres?|electricals?|hardware|paints?|solar|logistics|freight|packaging|"
+    r"web ?(?:design\w*|develop\w*)|website\w*|software|seo|digital marketing|it services|recruit\w*|staffing|hiring|placements?|magazines?)\b", re.I)
+# Not the niche even though a niche word follows: "web developers" are not real estate developers, "app development" is not construction.
+NOT_NICHE = re.compile(r"\b(?:web|website|software|app|apps|mobile app|android|ios|game|wordpress|shopify|php|full ?stack|front ?end|back ?end|"
+                       r"python|java|react|seo|it)\s+(?:developers?|development|developing)\b", re.I)
+# Vertical synonyms (singular / plural) a brief's core word switches on: a toy brief also counts plush, dolls, kids games, play zones; a
+# construction brief also counts builders, architects, interiors, plots, townships, turnkey, contractors, modular kitchens, real estate.
+VERTICALS = {
+    "toys": (re.compile(r"\b(?:toys?|plush|dolls?|play|playground|playzones?|preschools?|daycares?)\b", re.I),
+             re.compile(r"\b(?:toys?|plush\w*|soft toys?|wooden toys?|kids?'?\s*games?|play[\s-]?(?:zones?|areas?|schools?|equipment)|playgrounds?|"
+                        r"educational (?:games?|toys?)|board games?|dolls?|baby products?)\b", re.I)),
+    "construction": (re.compile(r"\b(?:builders?|developers?|construction|contractors?|architects?|interiors?|real estate|plots?|townships?|civil)\b", re.I),
+                     re.compile(r"\b(?:builders?|developers?|architects?|architecture|interiors?|interior design\w*|plots?|townships?|turnkey|"
+                                r"contractors?|modular kitchens?|real estate)\b", re.I)),
+}
 DOMAIN_STEMS = ("chem", "pharma", "food", "spice", "masala", "textile", "fabric", "steel", "cement", "polymer", "petro")
 
 def words(part):
@@ -24,13 +38,28 @@ def words(part):
     return [w for w in re.findall(r"[a-z]{3,}", str(part).lower()) if w not in GENERIC]
 
 def _rx(w):
-    """Whole-word match for short words (toy -> toy / toys, never toyota); prefix match from the word start for longer ones."""
+    """Whole-word match for short words (toy -> toy / toys, never toyota); stem match from the word start for longer ones, the stem being all
+    but the last two letters and at least five (builder -> build..., interior -> interi..., so "international" is never an interior)."""
     w = w[:-1] if w.endswith("s") and len(w) > 4 else w      # malls -> mall, builders -> builder
-    return re.compile(rf"\b{re.escape(w)}(?:s|es)?\b" if len(w) <= 4 else rf"\b{re.escape(w[:5])}", re.I)
+    return re.compile(rf"\b{re.escape(w)}(?:s|es)?\b" if len(w) <= 4 else rf"\b{re.escape(w[:max(5, len(w) - 2)])}", re.I)
+
+def _clean(text):
+    return NOT_NICHE.sub(" ", text or "")
 
 def hits(ws, text):
-    """How many of the core words `ws` appear in `text`."""
-    return sum(1 for w in ws if _rx(w).search(text or ""))
+    """How many of the core words `ws` appear in `text` ("web developers" never counts as developers)."""
+    t = _clean(text)
+    return sum(1 for w in ws if _rx(w).search(t))
+
+def verticals(icp):
+    """Synonym patterns of every vertical the brief's own core words switch on (toys, construction); [] for other briefs."""
+    brief = " ".join(core_terms(icp))
+    return [syn for trig, syn in VERTICALS.values() if trig.search(brief)]
+
+def vhit(icp, text):
+    """True when a synonym of one of the brief's verticals is in `text` (whole word, singular or plural)."""
+    t = _clean(text)
+    return any(syn.search(t) for syn in verticals(icp))
 
 def core_terms(icp):
     """Every core word of the brief: buyer segments, target keywords and sub-niche / offering phrases (deduped, order kept)."""
@@ -46,7 +75,7 @@ def phrases(icp):
 def matches(icp, text):
     """True when at least one brief phrase is present: half or more of its core words ("real estate builders" needs two of three, so a
     lone "real" or "estate" never counts; "soft toy" is met by "toy")."""
-    return any(hits(ws, text) * 2 >= len(ws) for ws in phrases(icp))
+    return any(hits(ws, text) * 2 >= len(ws) for ws in phrases(icp)) or vhit(icp, text)
 
 def foreign(icp, ident, domain=""):
     """The other industry the company's own name / title (`ident`) or its domain names, when the brief never mentions it; else ''."""
@@ -61,4 +90,5 @@ def off_industry(icp, ident, head, domain=""):
     name / title / domain names another industry and no core term. A brief with only generic modifiers (no core word) cannot be checked."""
     terms = core_terms(icp)
     if not terms: return False
-    return not matches(icp, head) or (bool(foreign(icp, ident, domain)) and not hits(terms, f"{ident} {domain}"))
+    own = f"{ident} {domain}"
+    return not matches(icp, head) or (bool(foreign(icp, ident, domain)) and not (hits(terms, own) or vhit(icp, own)))

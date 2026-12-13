@@ -110,23 +110,27 @@ def fetch(icp, deadline, s=None, workers=14, sink=None, rnd=0, skip=()):
     if sink: sink.stats["pending"] = left
     try:
         carry = [c for c in (icp.get("_pending") or []) if isinstance(c, dict) and str(c.get("root", "")).startswith("http")]
+        known = set(seen) | {web.domain(c["root"]) for c in carry}       # carried sites were counted in the burst that found them
+        def count(cs):                                                    # funnel counts each NEW site once (no carried / duplicate recount)
+            if not sink: return
+            fresh = {web.domain(c["root"]) for c in cs if c.get("root")} - known
+            known.update(fresh); sink.stats["candidates"] += len(fresh)
         if carry:
-            if sink: sink.stats["candidates"] += len(carry)
             sigs += _judge(icp, cc, carry, s, ok, seen, cap, workers, sink, left)
         if not ok() or len(sigs) >= cap: return sigs[:cap]
         paid = serper.candidates(icp, s, cc, ok, 12, rnd) if use("serper") else []
         if sink: sink.stats["provider"] = "serper" if paid else ("direct_free_feeds" if use("ddg") else "+".join(sorted(allow)))
         cands = paid or (_engines(icp, s, cc, ok, workers) if use("ddg") else [])
-        if sink: sink.stats["candidates"] += len(cands)
+        count(cands)
         log.warning("b2b candidates=%d provider=%s", len(cands), "serper" if paid else "direct_free_feeds")
         sigs += _judge(icp, cc, cands, s, ok, seen, cap - len(sigs), workers, sink, left)
         if len(sigs) < cap and ok() and not paid and use("news_rss"):   # Rs 0: companies named in fresh trigger news (new branch, launch, ...)
             extra = news.candidates(icp, s, cc, ok)
-            if sink: sink.stats["candidates"] += len(extra)
+            count(extra)
             sigs += _judge(icp, cc, extra, s, ok, seen, cap - len(sigs), workers, sink, left)
         if len(sigs) < cap and ok() and use("osm"):
             extra = _osm(icp, s, ok)
-            if sink: sink.stats["candidates"] += len(extra)
+            count(extra)
             sigs += _judge(icp, cc, extra, s, ok, seen, cap - len(sigs), workers, sink, left)
     except Exception:
         pass

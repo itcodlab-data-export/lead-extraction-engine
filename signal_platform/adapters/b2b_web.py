@@ -10,6 +10,9 @@ SKIP = ("facebook.", "instagram.", "linkedin.", "twitter.", "x.com", "youtube.",
         "flipkart.", "pinterest.", "quora.", "reddit.", "google.", "bing.", "duckduckgo.", "yelp.", "tripadvisor.", "sulekha.")
 EMAIL = re.compile(r"[A-Za-z0-9._%+\-]{1,64}@[A-Za-z0-9\-]{1,63}(?:\.[A-Za-z0-9\-]{1,63})*\.[A-Za-z]{2,10}")
 PHONE = re.compile(r"(?:\+?91[\s\-]?)?\(?0?([6-9]\d{4})[\s\-]?(\d{5})\b")
+# Indian landline with its STD code: 0 or +91, then a 2-4 digit STD code and the subscriber number (10 digits in all, e.g. 0712-2234567).
+LANDLINE = re.compile(r"(?:\+91[\s\-]?|\b0)\(?([1-8]\d{1,3})\)?[\s\-]?(\d{3,4})[\s\-]?(\d{3,4})\b")
+WHATSAPP = re.compile(r"(?:wa\.me/|api\.whatsapp\.com/send\?phone=|whatsapp\.com/send\?phone=)\+?(\d{10,13})", re.I)
 JUNK = ("@example.", "sentry", "wixpress", "domain.com", "email.com", "yourname", "@2x", ".png", ".jpg", ".webp", ".gif", ".svg")
 SKIP += ("edustoke.", "kiddenz.", "proeves.", "educonnectin.", "preschooldekho.", "tradeindia.", "exportersindia.", "99acres.", "magicbricks.",
          "housing.com", "nobroker.", "commonfloor.", "makaan.", "squareyards.", "medium.", "blogspot.", "wordpress.com", "glassdoor.",
@@ -28,8 +31,11 @@ def domain(url):
     return h[4:] if h.startswith("www.") else h
 
 def e164(raw):
-    d = re.sub(r"\D", "", raw)
-    return "+91" + d[-10:] if len(d) >= 10 and d[-10] in "6789" else ""
+    """+91 and ten digits for an Indian mobile (6-9...) or for a landline written with its 0 / +91 STD prefix (0712-2234567); else ''."""
+    raw = str(raw or ""); d = re.sub(r"\D", "", raw)
+    if len(d) >= 10 and d[-10] in "6789": return "+91" + d[-10:]
+    land = d[1:] if len(d) == 11 and d[0] == "0" else d[2:] if len(d) == 12 and d.startswith("91") and raw.lstrip().startswith("+") else ""
+    return "+91" + land if len(land) == 10 and land[0] in "12345678" else ""
 
 def contacts(s, root, max_pages=4):
     """First-party read of one site -> {email, phone, website, text}. Empty strings when nothing public is found."""
@@ -47,11 +53,12 @@ def contacts(s, root, max_pages=4):
         emails += mail.cf_emails(soup)
         ld = jsonld.parse(soup); name = name or ld["name"]
         emails += [ld["email"]] if ld["email"] else []; phones += [ld["phone"]] if ld["phone"] else []
+        phones += [m for a in soup.select("a[href]") for m in WHATSAPP.findall(unquote(a.get("href") or ""))]   # wa.me / WhatsApp click-to-chat
         for a in soup.select("a[href^=mailto], a[href^=tel]"):
             h = unquote(a["href"]).split("?")[0]
             (emails if h.startswith("mailto") else phones).append(h.split(":", 1)[1])
         btxt = html.unescape(soup.get_text(" ")); body += " " + " ".join(btxt.split())[:1800]
-        emails += EMAIL.findall(btxt); phones += ["".join(m) for m in PHONE.findall(btxt)]
+        emails += EMAIL.findall(btxt); phones += ["".join(m) for m in PHONE.findall(btxt)] + ["0" + "".join(m) for m in LANDLINE.findall(btxt)]
     good = sorted({e.lower() for e in emails if not any(j in e.lower() for j in JUNK)}, key=lambda e: (not e.endswith("@" + dom), e))
     found = len(good)
     good = [e for e in good if mail.valid(e)]

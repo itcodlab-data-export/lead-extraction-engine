@@ -60,8 +60,10 @@ def _run_row(conn, tid, cid, name, status, err=None, rid=None):
                              "VALUES (%s, %s, %s, 'RUNNING', now()) RETURNING id", (tid, cid, name)).fetchone()["id"]
         c.execute("UPDATE connector_runs SET status = %s, error_code = %s, finished_at = now() WHERE id = %s", (status, err, rid))
 
-def _missing(cand, need):
-    if "email" in need and not cand.get("email"): return "MISSING_EMAIL"
+def _missing(cand, need, b2c=False):
+    """The first required contact field the candidate lacks. For B2B a verified business phone / WhatsApp stands in for a required email: the
+    lead is kept and ranked lower (lead_quality tier phone_only) instead of being hard-dropped."""
+    if "email" in need and not cand.get("email") and (b2c or not cand.get("phone")): return "MISSING_EMAIL"
     if "phone" in need and not cand.get("phone"): return "MISSING_PHONE"
     if "website" in need and not cand.get("company_domain"): return "MISSING_WEBSITE"
     return None
@@ -84,7 +86,7 @@ def _items(conn, ctx, name, signals, match, need):
         if not cands:
             yield settle.settle_rejected_item_atomic(conn, tid, cid, tok, name, sid, n, "NO_CONTACT"); continue
         for i, cand in enumerate(cands):
-            why, iid = _missing(cand, need), f"{sid}:{i}"
+            why, iid = _missing(cand, need, b2c), f"{sid}:{i}"
             if why: yield settle.settle_rejected_item_atomic(conn, tid, cid, tok, name, iid, n, why); continue
             if ctx["accepted"] >= ctx["target"]: return
             if b2c: cand.update(lead_mode="B2C", **{k: v for k, v in ctx.get("geo", {}).items() if v})   # classifier kept only in-geo buyers
