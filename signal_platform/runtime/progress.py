@@ -7,7 +7,7 @@ TTL = 6 * 3600
 STAGES = ("Queued", "Discovering Queries", "Filtering Geo & Directories", "Crawling Sites & Contacts", "Scoring Intent & Saving", "Completed", "Failed")
 FUNNEL = ("candidates_found", "filtered_out", "sites_crawled", "contacts_found", "leads_accepted", "leads_rejected")
 DROPS = ("serper_quota", "off_geo", "broker_spam", "directory_domain", "competitor", "suppressed_domain", "invalid_mx", "no_contact",
-         "duplicate", "low_score", "crawl_timeout")          # why a candidate was not saved: fixed keys, counts only (zero PII)
+         "duplicate", "low_score", "crawl_timeout", "off_industry")          # why a candidate was not saved: fixed keys, counts only (zero PII)
 REASON = {"SUPPRESSED_DOMAIN": "suppressed_domain", "BLOCKLISTED": "suppressed_domain", "NOT_MY_BUYER": "suppressed_domain",
           "DUPLICATE_SIGNAL": "duplicate", "DUPLICATE_ITEM": "duplicate", "RESIGNAL_DISABLED": "duplicate", "STALE_SIGNAL": "duplicate",
           "RESIGNAL_TOO_SOON": "duplicate", "INDUSTRY_LOCKED": "duplicate", "COMPANY_LOCKED": "duplicate", "NO_CONTACT": "no_contact",

@@ -2,7 +2,7 @@
 buyer-segment fit (the BUYER's own words, never the seller's product word), concrete buying-trigger evidence, hard target-country proof
 and an actionable first-party contact; total score must reach THRESHOLD. Trigger patterns are generic buying signals, not site lists."""
 import re
-from signal_platform.adapters import b2b_filter as filt, b2b_geo as geo, b2b_identity as ident, b2b_web as web
+from signal_platform.adapters import b2b_filter as filt, b2b_geo as geo, b2b_identity as ident, b2b_niche as niche, b2b_web as web
 
 THRESHOLD = 65
 TRIGGERS = (
@@ -14,15 +14,17 @@ STOP = frozenset({"buyers", "buyer", "companies", "company", "business", "india"
 
 def _parts(icp):
     segs = icp.get("target_buyer_segments") or icp.get("target_keywords") or []
-    return [p.strip() for s in segs for p in re.split(r"[/&,;]", str(s)) if len(p.strip()) > 3]
+    return [p.strip() for s in segs for p in re.split(r"[/&,;]", str(s)) if len(p.strip()) > 2]
 
 def segment_fit(icp, text):
-    """(points 0-30, matched segment label). 2+ word segments need most of their words; one-word segments earn at most 15."""
+    """(points 0-30, matched segment label). Only the segment's CORE words count ("Toy Wholesalers" -> toy; generic modifiers like wholesalers,
+    distributors, suppliers never match on their own); short words match whole words. 2+ core-word segments need most of their words;
+    one-core-word segments earn at most 15."""
     t, best = text.lower(), (0, "")
     for part in _parts(icp):
-        ws = [w for w in re.findall(r"[a-z]{4,}", part.lower()) if w not in STOP]
+        ws = [w for w in niche.words(part) if w not in STOP]
         if not ws: continue
-        hit = sum(1 for w in ws if w[:5] in t) / len(ws)
+        hit = niche.hits(ws, t) / len(ws)
         pts = 0 if hit < 0.5 else 30 if (hit >= 0.99 and len(ws) > 1) else 20 if len(ws) > 1 else 15
         if pts > best[0]: best = (pts, part)
     return best
@@ -50,6 +52,7 @@ def judge(icp, cc, cand, got, why=None):
     if filt.is_seller(icp, d, name, text): return no("competitor")
     own = (got.get("title", ""), name, d, got.get("text", ""), got.get("body", ""))
     if ident.intermediary(*own): return no("broker_spam")
+    if niche.off_industry(icp, f"{got.get('title', '')} {name}", ident.zones(*own)[1], d): return no("off_industry")   # not the campaign's niche
     if not ident.fit(icp, *own): return no("low_score")            # the segment must describe the company itself
     if not geo.proof(cc, d, text, phone): return no("off_geo")
     seg_pts, seg = segment_fit(icp, text)
@@ -57,4 +60,4 @@ def judge(icp, cc, cand, got, why=None):
     if not (seg_pts and tr_pts): return no("low_score")
     score = seg_pts + tr_pts + 20 + (20 if email else 12)
     return {"type": typ, "snippet": snip, "score": score, "segment": seg, "phone": phone, "email": email, "icp": icp, "text": text,
-            "seg_pts": seg_pts, "tr_pts": tr_pts} if score >= THRESHOLD else no("low_score")
+            "seg_pts": seg_pts, "tr_pts": tr_pts, "niche": [w for w in niche.core_terms(icp) if niche.hits([w], ident.zones(*own)[1])][:6]} if score >= THRESHOLD else no("low_score")

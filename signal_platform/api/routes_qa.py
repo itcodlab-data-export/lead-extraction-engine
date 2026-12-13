@@ -25,9 +25,10 @@ def metrics(p=Depends(deps.ANY_ROLE), c=Depends(deps.conn)):
             "pattern_hits": int(sum(int(r["hits"]) for r in pats))}
 
 @router.post("/audit")
-def audit(limit: int = Query(default=200, ge=1, le=1000), p=Depends(deps.ADMINS), c=Depends(deps.conn), r=Depends(deps.redis_client)):
-    """Audit unchecked leads now (also runs after every campaign)."""
-    return qa_auditor_worker.audit(c, p.tenant_id, limit=limit, redis=r)
+def audit(limit: int = Query(default=200, ge=1, le=1000), recheck: bool = False, p=Depends(deps.ADMINS), c=Depends(deps.conn),
+          r=Depends(deps.redis_client)):
+    """Audit unchecked leads now (also runs after every campaign). recheck=true re-audits passed B2B leads against stricter rules."""
+    return qa_auditor_worker.audit(c, p.tenant_id, limit=limit, redis=r, recheck=recheck)
 
 @router.get("/patterns")
 def patterns(p=Depends(deps.ADMINS), c=Depends(deps.conn)):
