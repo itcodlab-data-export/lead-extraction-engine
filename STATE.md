@@ -101,3 +101,4 @@ Faiz: (1) add the approval line (see blocker 1) at the bottom of CHANGELOG.md on
 - 2026-12-13 Signal Slice S1 scale: real provider statuses, B2B pending-crawl queue, free-tier key pools, SearXNG provider, YouTube miner rotation, targets 500/1000 (docs/signal/STATE.md).
 - 2026-12-13 Signal Slice S2: India home & construction pack (5 sub-niches, Hinglish buyer phrases, community scopes, portal blocks), public Telegram preview + owner-given container links (read first, tagged CONTAINER), ingest-containers endpoint, discovery / sub-niche columns (docs/signal/STATE.md).
 - 2026-12-13 Signal Slice S3: lead quality check after every run, Mark Scrap & Learn, learned skip patterns, QA metrics (migration 011) (docs/signal/STATE.md).
+- 2026-12-13 Signal Slice F1: B2C comments inherit the video / thread's city, locality, topic and budget; buyer-first YouTube search; per-provider funnel (docs/signal/STATE.md).

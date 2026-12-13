@@ -47,7 +47,8 @@ def test_profile_and_queries_use_pack_phrases_and_scopes():
     assert "site:t.me" in queries.scopes(prof) and queries.scopes(prof)[-1] == ""
     all_q = " | ".join(q for r in range(4) for q, _ in queries.build(prof, rnd=r))
     assert any(p in all_q for p in ("plot lena hai", "flat lena hai", "kaunsa area best hai", "budget mein plot"))
-    assert any(d in " ".join(youtube.search_queries(prof, r, n=2)[-1] for r in range(12)) for d in ("metro", "ring road", "upcoming area"))
+    yt = " ".join(q for r in range(60) for q in youtube.search_queries(prof, r, n=3))   # M28: buyer queries first, development words still rotate in
+    assert any(d in yt for d in ("metro", "ring road", "upcoming area"))
     plain = profile.build({"target_locations": ["Nagpur"], "target_keywords": ["plot"]})
     assert plain["phrases"] == [] and plain["sub_niche"] is None and "site:t.me" not in queries.scopes(plain)
 

@@ -48,6 +48,7 @@ def _stream(name, i, trk, res, rnd=0, skip=(), budget=None):
     if "e" in box: raise box["e"]
     if feed.stats.get("provider"): res["provider"] = feed.stats["provider"]
     if feed.stats.get("waterfall"): res["waterfall"] = {k: dict(v) for k, v in feed.stats["waterfall"].items()}
+    if feed.stats.get("funnel_by_provider"): res["funnel_by_provider"] = {k: dict(v) for k, v in feed.stats["funnel_by_provider"].items()}
     if "pending" in feed.stats: res["pending"] = list(feed.stats["pending"])
     sigs, res["err"] = box.get("r", ([], "NO_RESULT"))
     if not feed.stats["accepted"]: yield from sigs   # connector that ignored the sink (older/mocked): save what it returned
@@ -186,7 +187,7 @@ def run_campaign(conn, tid, cid, token, worker_id="w1", redis=None):
                     errs[name] = res_["err"]; any_ok = any_ok or not res_["err"]
                     provider = res_.get("provider") or (quota.provider() if name in ls.ICP_CONNECTORS else name)
                     waves.note_provider(cp, name, provider, ctx["accepted"] - before, time.time() - t0); last[name] = res_.get("provider")
-                    waves.note_waterfall(cp, res_.pop("waterfall", None)); trk.s["providers"] = waves.provider_badges(cp)
+                    waves.note_waterfall(cp, res_.pop("waterfall", None)); waves.note_funnel(cp, res_.pop("funnel_by_provider", None)); trk.s["providers"] = waves.provider_badges(cp)
                     if name in ls.ICP_CONNECTORS:
                         trk.s["discovery_provider_used"] = res_.get("provider") or quota.provider(); trk.update(force=True)
                     cp["cursor_state"].update(connector=ci, burst=b + 1); waves.remember(cp, name, skip - junk)

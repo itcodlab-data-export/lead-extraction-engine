@@ -202,7 +202,7 @@ def test_big_targets_get_more_bursts_and_time():
 def test_youtube_queries_rotate_over_campaign_places_and_use_the_pool(monkeypatch):
     _clean_env(monkeypatch)
     a, b = youtube.search_queries(PROF, 0), youtube.search_queries(PROF, 1)
-    assert len(a) == 2 and set(a).isdisjoint(b) and all("plot" in q or "nagpur" in q for q in a + b)
+    assert len(a) == 3 and set(a).isdisjoint(b) and all("plot" in q or "nagpur" in q for q in a + b)
     assert youtube.collect(None, PROF, 0, lambda: True) == (None, [])
     monkeypatch.setenv("YOUTUBE_API_KEYS", f"{K1},{K2}")
     keys = []

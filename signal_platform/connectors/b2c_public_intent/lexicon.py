@@ -34,6 +34,7 @@ BUYER_COMMENT = re.compile(
     r"\bloan (?:milega|available|possible|hoga|facility)|\bbank loan\b|\bemi (?:option|milega|available)|\bcontact (?:number|no\.?|details)\s*\??|"
     r"\b(?:call|ring) me\b|\bwhats\s?app (?:me|karo|kijiye|kro)|\bwhatsapp (?:number|no\.?)\s*\??|\bshare (?:the )?(?:brochure|details|location|map|layout)|"
     r"\bbrochure\b|\b(?:nmrda|nit|rl|rera|dtcp)\s+(?:hai|he|approved|sanctioned)\s*(?:kya|\?)|\b(?:nmrda|rera|rl)\s*(?:approved\s*)?\?|"
+    r"\brate per sq\.?\s?f(?:ee)?t|\bshare (?:your )?(?:contact|number)|\b(?:mujhe|hume|humko)\s+(?:bhi\s+)?chahiye|\bmy budget\b|\bbudget\s+\d+\s*(?:lakh|lac|l)\b|"
     r"\b(?:available|bacha|baki|left)\s+hai\s*(?:kya|\?)|\b(?:possession|registry)\s+(?:kab|kaise|kya)|\blocation (?:kya|kaha|kahan|please|pls)|\bkaha(?:n)? (?:hai|par)",
     re.I)
 GENERIC_COMMENT = re.compile(r"^\s*(?:nice|good|great|awesome|superb|best|wow|amazing|helpful|very (?:nice|good|helpful)|thanks?|thank you|thx|first|"
