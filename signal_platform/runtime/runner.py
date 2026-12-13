@@ -72,7 +72,8 @@ def _items(conn, ctx, name, signals, match, need):
     for n, sig in enumerate(signals):
         if ctx["accepted"] >= ctx["target"] or time.time() > ctx["deadline"]: return
         item = ls.to_item(sig); sid = item["source_item_id"]
-        if not match(icp.item_text(item)):
+        b2c = name == B2C_NAME                                   # B2C public intent was already judged on topic, budget and geo by its own classifier:
+        if not b2c and not match(icp.item_text(item)):           # a short buyer comment never repeats a whole keyword phrase, so the phrase filter is B2B only
             yield settle.settle_rejected_item_atomic(conn, tid, cid, tok, name, sid, n, "ICP_MISMATCH"); continue
         if ql.blocked(ctx.get("qa"), *ql.signal_parts(sig)):                    # S3: a learned junk domain / handle / phrase
             yield settle.settle_rejected_item_atomic(conn, tid, cid, tok, name, sid, n, "LEARNED_SCRAP"); continue
@@ -86,7 +87,7 @@ def _items(conn, ctx, name, signals, match, need):
             why, iid = _missing(cand, need), f"{sid}:{i}"
             if why: yield settle.settle_rejected_item_atomic(conn, tid, cid, tok, name, iid, n, why); continue
             if ctx["accepted"] >= ctx["target"]: return
-            if name == B2C_NAME: cand["lead_mode"] = "B2C"
+            if b2c: cand.update(lead_mode="B2C", **{k: v for k, v in ctx.get("geo", {}).items() if v})   # classifier kept only in-geo buyers
             yield settle.settle_accepted_item_atomic(conn, tid, cid, tok, hold, name, iid, n, cand)
 
 def _pause_requested(conn, tid, cid, token):
@@ -124,7 +125,7 @@ def run_campaign(conn, tid, cid, token, worker_id="w1", redis=None):
     if not leases.acquire(conn, tid, cid, worker_id, "FAST", token): return None
     try:
         with session.tenant_tx(conn, tid, "SYSTEM") as c:
-            row = c.execute("SELECT recipe, icp FROM campaigns WHERE id = %s AND fencing_token = %s AND state = 'QUEUED'", (cid, token)).fetchone()
+            row = c.execute("SELECT recipe, icp, state_slug, city_slug FROM campaigns WHERE id = %s AND fencing_token = %s AND state = 'QUEUED'", (cid, token)).fetchone()
             hold = c.execute("SELECT id, reserved_amount FROM credit_holds WHERE campaign_id = %s AND status = 'ACTIVE' ORDER BY hold_version DESC LIMIT 1", (cid,)).fetchone()
             if row is None: return None
             cp = waves.load(c, cid)
@@ -137,7 +138,8 @@ def run_campaign(conn, tid, cid, token, worker_id="w1", redis=None):
         names = (row["recipe"] or {}).get("connectors", [])
         need, match = set(i.get("required_contact_fields") or []), icp.build(i)
         tgt = min(int(i.get("target_lead_count") or hold["reserved_amount"]), hold["reserved_amount"])
-        ctx = {"tid": tid, "cid": cid, "tok": token, "hold": hold["id"], "accepted": 0, "deadline": time.time() + waves.run_seconds(tgt, MAX_SEC), "target": tgt}
+        ctx = {"tid": tid, "cid": cid, "tok": token, "hold": hold["id"], "accepted": 0, "deadline": time.time() + waves.run_seconds(tgt, MAX_SEC), "target": tgt,
+               "geo": {"state_slug": row["state_slug"], "city_slug": row["city_slug"]}}
         plan = campaign_planner.plan(i, i.get("mode"), [n for n in names if n in ls.ICP_CONNECTORS], i.get("max_waves"), ctx["target"])
         if not cp or cp.get("stop_reason"): cp = waves.fresh(plan["total_waves"])
         ctx["accepted"] = max(int(cp["accepted_count"]), _accepted_so_far(conn, tid, cid))   # resume: earlier waves' leads count

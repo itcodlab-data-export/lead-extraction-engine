@@ -174,3 +174,34 @@ def test_capitalised_asset_words_are_never_places():
     p = profile.build(registry.apply({**ICP, "target_keywords": ["2BHK flat Nagpur", "Flat in Nagpur", "residential plot Wardha Road Besa MIHAN"]}))
     assert "2bhk" not in p["corridors"] and "flat" not in p["corridors"] and {"besa", "mihan"} <= set(p["corridors"])
     assert classify.judge(p, _c("2bhk rate kya hai?", "2BHK flat tour 24 lakh"), NOW)[0] == "offgeo"
+
+
+def test_runner_saves_b2c_buyers_without_keyword_phrase_and_with_city_slugs(db, monkeypatch):
+    """Live Nagpur run read 731 posts and saved 0: classifier-approved buyers were then dropped by the B2B keyword-phrase filter
+    ("plot in Nagpur under 24 lakh" never appears verbatim in a comment) and by the geo gate (candidates carried no state / city slug)."""
+    import json
+    import sigkit as K
+    from signal_platform.db import session, state_machine as sm
+    from signal_platform.runtime import runner
+    from signal_platform.security import source_registry as reg
+    from test_sig_m11_outreach_runner import FakeRedis
+    import uuid
+    from test_sig_m12_b2c_public_intent import _org, fake_http
+    u = uuid.uuid4().hex[:8]                                  # fresh thread URLs: industry locks are shared across tenants
+    fake_http(monkeypatch, month=[_org(f"{u}a", "Looking for plot near Besa Nagpur under 25 lakhs", "Planning to buy a residential plot, which area is best?", "5 days ago"),
+                                  _org(f"{u}b", "Want to buy plot Wardha Road Nagpur 25 lakh budget", "Anyone bought NMRDA sanctioned land recently?", "2 weeks ago")],
+              year=[_org(f"{u}c", "Which area to buy plot in Nagpur around 25 lakh?", "Looking for suggestions on Hingna vs Jamtha.", "8 months ago")])
+    icp = {"target_keywords": ["plot in Nagpur under 24 lakh", "flat in Nagpur 24 lakh budget", "2BHK flat Nagpur"],
+           "target_buyer_segments": ["Home buyers with ₹24L budget", "Nagpur salaried families"], "target_locations": ["Nagpur, Maharashtra"],
+           "target_lead_count": 3, "required_contact_fields": [], "mode": "b2c_public_intent"}
+    tid, ind = db.new_tenant("real_estate", credits_amount=50)
+    cid, tok, _h = K.campaign(db, tid, ind, reserve=5, running=False, recipe=json.dumps({"connectors": [b2c.NAME]}), icp=json.dumps(icp),
+                              campaign_mode="B2C", max_signal_age_days=365, country_code="IN", state_slug="maharashtra", city_slug="nagpur")
+    with db.app() as c, session.tenant_tx(c, tid) as t:
+        tok = sm.transition(t, cid, tok, "RESERVED", "QUEUED"); reg.set_permission(t, tid, b2c.NAME, True)
+    with db.app() as c: end = runner.run_campaign(c, tid, str(cid), tok, redis=FakeRedis())
+    with db.app() as c, session.tenant_tx(c, tid) as t:
+        rows = t.execute("SELECT profile_url FROM contacts").fetchall()
+        why = [r["reason"] for r in t.execute("SELECT metadata_json->>'reason' AS reason FROM campaign_events WHERE event_type = 'item.rejected'").fetchall()]
+    assert end in ("SUCCEEDED", "PARTIAL_SUCCESS") and len(rows) >= 2 and all(r["profile_url"] for r in rows)
+    assert "ICP_MISMATCH" not in why and "GEO" not in why
