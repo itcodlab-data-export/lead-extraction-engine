@@ -40,7 +40,8 @@ def _signal(name, c, got, r):
             "signal": f"{name} - {seg} in {c['city']} | intent: {r['type']} - {r['snippet']}", "evidence": c.get("link") or got["website"],
             "domain_hint": web.domain(got["website"]), "contact": {"email": r["email"], "phone": r["phone"], "website": got["website"]},
             "intent_signal_type": r["type"], "evidence_snippet": r["snippet"], "intent_score": r["score"], "segment": seg,
-            "outreach": outreach.build(r["icp"], name, seg, r["type"], r["snippet"], r["text"], got["website"], c.get("city", ""))}
+            "outreach": {**outreach.build(r["icp"], name, seg, r["type"], r["snippet"], r["text"], got["website"], c.get("city", "")),
+                         "niche_terms": list(r.get("niche") or [])}}
 
 class Feed:
     """Thread-safe hand-off of accepted signals + live funnel counters from the discovery thread to the runner (incremental save)."""

@@ -115,3 +115,4 @@ APPROVED-BY-FAIZ: 2026-11-26 PR4 protected files ok
 - 2026-12-13 Signal Slice S2: campaigns can pick the India home & construction pack and a sub-niche, and add public YouTube / Reddit / Telegram links where buyers already ask; those are read first through the same buyer filter. Leads and CSV show where each lead was found. No migration.
 - 2026-12-13 Signal Slice S3: every saved lead is checked after its run (Passed / Review / Scrap); Mark Scrap & Learn teaches later runs to skip that broker, portal or phrase. Migration 011.
 - 2026-12-13 Signal Slice F1: short Nagpur buyer comments under property videos now count; YouTube searches buyer videos first. No migration.
+- 2026-12-13 Signal Slice F2: B2B leads must match the campaign's own niche words; generic wholesaler / distributor matches and other-industry companies are dropped. No migration.
