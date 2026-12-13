@@ -119,3 +119,4 @@ APPROVED-BY-FAIZ: 2026-11-26 PR4 protected files ok
 - 2026-12-13 Signal Slice F3: manual bulk worker workflow with numbers-only logs; needs DATABASE_URL and REDIS_URL GitHub secrets. No migration.
 - 2026-12-13 Signal Slice F4: B2C geo no longer counts asset words (2BHK, Flat) as localities. No migration.
 - 2026-12-13 Signal Slice F5: B2B niche gate matches whole segment phrases, not single loose words. No migration.
+- 2026-12-13 Signal Slice F6: B2C runs now save the buyers they find (phrase filter and city gate fix). No migration.
