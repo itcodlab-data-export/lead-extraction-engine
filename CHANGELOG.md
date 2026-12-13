@@ -122,3 +122,4 @@ APPROVED-BY-FAIZ: 2026-11-26 PR4 protected files ok
 - 2026-12-13 Signal Slice F6: B2C runs now save the buyers they find (phrase filter and city gate fix). No migration.
 - 2026-12-13 Signal Slice F7: fewer good leads dropped. B2B toy and construction sites match by synonyms; a site with a phone or WhatsApp but no email is kept (ranked lower); short buyer questions under Nagpur property videos count; busiest property videos are read first; sharp vector logo. No migration.
 - 2026-12-13 Signal Slice F8: B2C buyer connector starts without a Serper key (GitHub bulk worker fix); B2B search falls back to the free Tavily key when Serper is spent. No migration.
+- 2026-12-13 Signal Slice F9: bulk worker skips campaigns cleanly when the contact-hashing keys are missing. No migration.

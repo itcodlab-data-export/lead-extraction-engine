@@ -69,3 +69,26 @@ def test_discovery_uses_tavily_only_when_serper_gives_nothing(monkeypatch):
     monkeypatch.setattr(d, "_judge", lambda *a, **k: [])
     d.fetch({**ICP, "_providers": ["serper", "ddg"]}, time.time() + 5)
     assert seen == []
+
+# ---------- bulk worker HMAC preflight ----------
+def test_shard_without_hmac_keys_reports_code_and_claims_nothing(monkeypatch, capsys):
+    import logging
+    from signal_platform.runtime import bulk_shard as bs
+    monkeypatch.setenv("SIGNAL_APP_DSN", "postgresql://db.example.com/x?sslmode=require")
+    monkeypatch.setenv("SIGNAL_REDIS_URL", "rediss://r.example.com:6379")
+    for k in bs.HMAC_KEYS: monkeypatch.delenv(k, raising=False)
+    monkeypatch.setattr(bs, "run", lambda *a, **k: (_ for _ in ()).throw(AssertionError("must not claim a campaign")))
+    try:
+        assert bs.main(["--shard", "1", "--of", "2"]) == 0
+    finally:
+        for h in list(logging.getLogger().handlers): logging.getLogger().removeHandler(h)
+    assert capsys.readouterr().out.strip() == "shard=1/2 status=no_hmac_keys"
+    for k in bs.HMAC_KEYS: monkeypatch.setenv(k, "t" * 32)
+    assert bs.hmac_ready()
+    monkeypatch.setenv(bs.HMAC_KEYS[1], "short")
+    assert not bs.hmac_ready()
+
+def test_bulk_worker_maps_hmac_keys_by_name():
+    wf = (pathlib.Path(__file__).resolve().parents[2] / ".github/workflows/signal_bulk_worker.yml").read_text()
+    for name in ("CONTACT_LOCK_HMAC_KEY", "ERASURE_HMAC_KEY"):
+        assert name + ": ${{ secrets." + name + " }}" in wf
