@@ -16,3 +16,56 @@ def test_bulk_worker_maps_secrets_by_name_only():
     wf = (pathlib.Path(__file__).resolve().parents[2] / ".github/workflows/signal_bulk_worker.yml").read_text()
     for name in ("DATABASE_URL", "REDIS_URL", "TAVILY_API_KEY", "YOUTUBE_API_KEY", "SERPER_API_KEY"):
         assert "${{ secrets." + name + " }}" in wf
+
+# ---------- B2B Tavily fallback (free tier, capped) ----------
+import json
+from signal_platform.adapters import b2b_tavily as tav, b2b_http as http, provider_pool as kp, search_quota as quota
+
+ICP = {"country_code": "IN", "target_locations": ["Pune"], "target_buyer_segments": ["builders"], "target_keywords": ["builders"]}
+FAKE = "tvly-test-not-a-real-key"
+
+def _env(monkeypatch, key=True):
+    for k in ("SERPER_API_KEY", "SERPER_API_KEYS", "TAVILY_API_KEY", "TAVILY_API_KEYS"): monkeypatch.delenv(k, raising=False)
+    if key: monkeypatch.setenv("TAVILY_API_KEY", FAKE)
+    kp.reset(); quota.reset()
+
+def test_tavily_absent_without_key(monkeypatch):
+    _env(monkeypatch, key=False)
+    monkeypatch.setattr(http, "post_status", lambda *a, **k: (_ for _ in ()).throw(AssertionError("no call without a key")))
+    assert tav.candidates(ICP, None, "IN", lambda: True) == []
+
+def test_tavily_candidates_capped_deduped_and_key_never_in_results(monkeypatch):
+    _env(monkeypatch)
+    calls = []
+    def post(s, url, **kw):
+        calls.append(json.loads(kw["data"]))
+        return 200, json.dumps({"results": [{"url": "https://acme-builders.in/contact", "content": "Pune builders"},
+                                            {"url": "https://acme-builders.in/about", "content": "dup"},
+                                            {"url": "https://www.justdial.com/Pune/builders", "content": "directory"}]})
+    monkeypatch.setattr(http, "post_status", post)
+    out = tav.candidates(ICP, None, "IN", lambda: True, limit=3)
+    assert len(calls) <= 3 and all(c["search_depth"] == "basic" and c["country"] == "india" for c in calls)
+    assert [c["root"] for c in out] == ["https://acme-builders.in"]
+    assert FAKE not in json.dumps(out)
+
+def test_tavily_stops_when_every_key_is_spent(monkeypatch):
+    _env(monkeypatch)
+    n = []
+    monkeypatch.setattr(http, "post_status", lambda s, url, **kw: n.append(1) or (432, "usage limit exceeded"))
+    assert tav.candidates(ICP, None, "IN", lambda: True, limit=10) == [] and len(n) <= 2
+
+def test_discovery_uses_tavily_only_when_serper_gives_nothing(monkeypatch):
+    from signal_platform.adapters import b2b_discovery as d
+    seen = []
+    monkeypatch.setattr(d.serper, "candidates", lambda *a, **k: [])
+    monkeypatch.setattr(d.tavily, "candidates", lambda *a, **k: seen.append("tavily") or [])
+    monkeypatch.setattr(d, "_engines", lambda *a, **k: seen.append("ddg") or [])
+    monkeypatch.setattr(d.news, "candidates", lambda *a, **k: [])
+    monkeypatch.setattr(d, "_osm", lambda *a, **k: [])
+    import time
+    d.fetch({**ICP, "_providers": ["serper", "ddg"]}, time.time() + 5)
+    assert seen == ["tavily", "ddg"]
+    seen.clear(); monkeypatch.setattr(d.serper, "candidates", lambda *a, **k: [{"root": "https://acme-builders.in"}])
+    monkeypatch.setattr(d, "_judge", lambda *a, **k: [])
+    d.fetch({**ICP, "_providers": ["serper", "ddg"]}, time.time() + 5)
+    assert seen == []
