@@ -21,6 +21,13 @@ def check_env(d, r):
     if r and not r.startswith("rediss://"): return "no_tls_redis"
     return "ok"
 
+HMAC_KEYS = ("CONTACT_LOCK_HMAC_KEY", "ERASURE_HMAC_KEY")
+
+def hmac_ready():
+    """Settlement hashes contacts with both HMAC keys (db/hmac_keys, min 32 chars). Without them a shard would claim a campaign and crash at
+    the first lead, so it reports `status=no_hmac_keys` and leaves the job queued for the API worker. Only lengths are read, never values."""
+    return all(len(os.environ.get(k, "")) >= 32 for k in HMAC_KEYS)
+
 def shard_target(total, shards, shard):
     """Lead target this shard reports against: the total split as evenly as possible (first shards take the remainder)."""
     base, extra = divmod(max(0, int(total)), max(1, int(shards)))
@@ -65,6 +72,7 @@ def main(argv=None):
     d, r = dsn(), redis_url()
     st = check_env(d, r)
     tgt = shard_target(a.target, a.of, a.shard)
+    if st == "ok" and not hmac_ready(): st = "no_hmac_keys"
     if st != "ok":
         print(ls.line(shard=f"{a.shard}/{a.of}", status=st)); return 0      # missing secret: report the code, do not fail the matrix
     try:

@@ -22,6 +22,7 @@ FIRST_PERSON = re.compile(r"\b(?:i|i'm|im|i am|we|we're|my|our|me)\b", re.I)
 COMPARE = re.compile(r"\bvs\.?\s|\bversus\b|compar\w+|which (?:area|one|location|corridor|is better)|best (?:area|location|corridor)", re.I)
 DOUBT = re.compile(r"\b(?:safe|safety|verif\w*|check(?:ing)?|legit\w*|genuine|clear title|title|registry|fraud|scam|dispute|doubt|valid|loan)\b", re.I)
 INVEST = re.compile(r"\binvest\w*|appreciation|returns?\b|\broi\b|resale value", re.I)
+ARTICLE = re.compile(r"(?:^|\s)#{1,3}\s|\b(?:best areas? to (?:invest|buy|live)|top \d+\b|complete guide|buyer'?s guide|investment guide|price trends?|market (?:update|report|outlook)|future of)\b", re.I)   # a site's own article, not a person's question
 PUBLISHERS = ("youtube.com", "youtu.be", "facebook.com", "instagram.com", "news.google.com")   # the page author is the publisher, usually a seller
 BUYER_ASK = re.compile(r"\b(?:i|i'm|im|i am|we|we're|we are|my|our)\b[^.?!]{0,60}\b(?:looking|want|wanna|planning|plan|need|searching|thinking|confused|budget)", re.I)
 MAX_AGE_DAYS = 548                      # older than 18 months is never kept

@@ -69,3 +69,60 @@ def test_discovery_uses_tavily_only_when_serper_gives_nothing(monkeypatch):
     monkeypatch.setattr(d, "_judge", lambda *a, **k: [])
     d.fetch({**ICP, "_providers": ["serper", "ddg"]}, time.time() + 5)
     assert seen == []
+
+# ---------- bulk worker HMAC preflight ----------
+def test_shard_without_hmac_keys_reports_code_and_claims_nothing(monkeypatch, capsys):
+    import logging
+    from signal_platform.runtime import bulk_shard as bs
+    monkeypatch.setenv("SIGNAL_APP_DSN", "postgresql://db.example.com/x?sslmode=require")
+    monkeypatch.setenv("SIGNAL_REDIS_URL", "rediss://r.example.com:6379")
+    for k in bs.HMAC_KEYS: monkeypatch.delenv(k, raising=False)
+    monkeypatch.setattr(bs, "run", lambda *a, **k: (_ for _ in ()).throw(AssertionError("must not claim a campaign")))
+    try:
+        assert bs.main(["--shard", "1", "--of", "2"]) == 0
+    finally:
+        for h in list(logging.getLogger().handlers): logging.getLogger().removeHandler(h)
+    assert capsys.readouterr().out.strip() == "shard=1/2 status=no_hmac_keys"
+    for k in bs.HMAC_KEYS: monkeypatch.setenv(k, "t" * 32)
+    assert bs.hmac_ready()
+    monkeypatch.setenv(bs.HMAC_KEYS[1], "short")
+    assert not bs.hmac_ready()
+
+def test_bulk_worker_maps_hmac_keys_by_name():
+    wf = (pathlib.Path(__file__).resolve().parents[2] / ".github/workflows/signal_bulk_worker.yml").read_text()
+    for name in ("CONTACT_LOCK_HMAC_KEY", "ERASURE_HMAC_KEY"):
+        assert name + ": ${{ secrets." + name + " }}" in wf
+
+# ---------- B2B state / city proof (F9) ----------
+def test_b2b_geo_stamps_only_what_the_site_shows():
+    from signal_platform.runtime import runner
+    geo = {"state_slug": "maharashtra", "city_slug": None}
+    locs = ["Nagpur, Maharashtra", "Pune, Maharashtra", "Maharashtra, India"]
+    assert runner.b2b_geo({"place_text": "office: baner road, pune 411045"}, geo, locs) == {"state_slug": "maharashtra"}
+    assert runner.b2b_geo({"place_text": "registered office mumbai, maharashtra"}, geo, locs) == {"state_slug": "maharashtra"}
+    assert runner.b2b_geo({"place_text": "showroom in indore, madhya pradesh"}, geo, locs) == {}
+    assert runner.b2b_geo({"place_text": "punekar"}, geo, locs) == {}              # whole words only
+    assert runner.b2b_geo({}, geo, locs) == {}
+    city = {"state_slug": "maharashtra", "city_slug": "nagpur"}
+    assert runner.b2b_geo({"place_text": "wardha road, nagpur"}, city, locs) == {"state_slug": "maharashtra", "city_slug": "nagpur"}
+    assert runner.b2b_geo({"place_text": "pune"}, city, locs) == {"state_slug": "maharashtra"}
+    assert runner.b2b_geo({"place_text": "anything"}, {"state_slug": None, "city_slug": None}, locs) == {}
+
+def test_b2b_signal_carries_first_party_place_text():
+    from signal_platform.adapters import b2b_discovery as d
+    sig = d._signal("Acme", {"city": "Pune, Maharashtra", "addr": "Baner, Pune"}, {"website": "https://acme-builders.in"},
+                    {"segment": "builders", "type": "launch", "snippet": "s", "score": 5, "email": None, "phone": None, "icp": {}, "text": "About us PUNE"})
+    assert "baner, pune" in sig["place_text"] and "about us pune" in sig["place_text"]
+
+# ---------- B2C: a property site's own article is never a buyer (B3 live leak) ----------
+def test_unknown_site_article_is_seller_but_first_person_question_counts():
+    from signal_platform.connectors.b2c_public_intent import classify, profile
+    prof = profile.build({"country_code": "IN", "target_locations": ["Nagpur, Maharashtra"], "target_keywords": ["plot in Nagpur under 24 lakh", "flat in Nagpur"],
+                          "sub_niche": "land_plots_flats", "industry_pack": "in_home_construction"})
+    blog = {"url": "https://acme-realty.example.in/blog/post-1", "title": "# Future of Property Investment in Nagpur",
+            "snippet": "## Why Besa and Manish Nagar are the best areas to invest in Nagpur. Plot prices range from 20 lakh.", "date": None, "cap_days": 365}
+    assert classify.judge(prof, blog)[0] == "seller"
+    guide = {**blog, "title": "Manish Nagar property prices", "snippet": "When comparing a flat in Nagpur, buyers should inspect the property."}
+    assert classify.judge(prof, guide)[0] == "seller"
+    ask = {**blog, "title": "Plot in Nagpur", "snippet": "I am looking for a plot in Nagpur near Besa, budget 24 lakh. Which area is better?"}
+    assert classify.judge(prof, ask)[0] == "ok"
