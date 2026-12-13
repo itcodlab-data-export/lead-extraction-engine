@@ -168,3 +168,9 @@ def test_fetch_tags_providers_and_reports_funnel(prof, monkeypatch):
     sink = Sink()
     b2c.fetch(registry.apply(dict(ICP)), deadline=9e12, s=type("S", (), {})(), sink=sink)
     assert sink.stats["funnel_by_provider"] == {"youtube": {"ok": 1, "generic": 1}} and len(sink.got) == 1
+
+
+def test_capitalised_asset_words_are_never_places():
+    p = profile.build(registry.apply({**ICP, "target_keywords": ["2BHK flat Nagpur", "Flat in Nagpur", "residential plot Wardha Road Besa MIHAN"]}))
+    assert "2bhk" not in p["corridors"] and "flat" not in p["corridors"] and {"besa", "mihan"} <= set(p["corridors"])
+    assert classify.judge(p, _c("2bhk rate kya hai?", "2BHK flat tour 24 lakh"), NOW)[0] == "offgeo"
