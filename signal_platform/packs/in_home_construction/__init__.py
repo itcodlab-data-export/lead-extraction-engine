@@ -15,6 +15,8 @@ SUB = {
         "phrases": ("plot lena hai", "flat lena hai", "kaunsa area best hai", "rate kya chal raha hai", "budget mein plot", "loan milega kya",
                     "NA plot", "RERA approved", "resale flat", "first home"),
         "dev": ("metro", "ring road", "expressway", "new layout", "plot rates", "upcoming area"),
+        "topic": ("plot", "plots", "land", "layout", "flat", "flats", "apartment", "2bhk", "3bhk", "row house", "property", "properties", "bungalow"),
+        "tours": ("residential plot tour", "plot site visit", "nmrda plot", "flat tour"),
     },
     "home_building_consultants": {
         "label": "Home building & consultants", "mode": "B2C",

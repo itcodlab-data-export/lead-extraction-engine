@@ -70,7 +70,7 @@ def test_youtube_api_parsing_flags_uploader_and_needs_a_key(monkeypatch):
     out = youtube.parse_comments(data, VID)
     assert [c["uploader"] for c in out] == [True, False] and all("&lc=" in c["url"] for c in out)
     assert youtube.parse_videos({"items": [{"id": {"videoId": "ok_ID-1"}, "snippet": {"title": "t", "channelId": "UC"}}, {"id": {"videoId": "bad/id"}}]}) == \
-        [{"id": "ok_ID-1", "title": "t", "channel": "UC"}]
+        [{"id": "ok_ID-1", "title": "t", "channel": "UC", "desc": ""}]
 
 def test_reddit_comments_skip_op_sticky_and_deleted():
     thread = [{"data": {"children": [{"data": {"title": "Plots near Besa Nagpur?", "author": "op"}}]}},

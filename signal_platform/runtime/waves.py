@@ -97,7 +97,17 @@ def note_waterfall(cp, stats):
         for k in ("calls", "posts", "fails"): agg[k] += int(st.get(k) or 0)
         agg["last"] = st.get("last")
 
+def note_funnel(cp, by):
+    """Add one burst's per-provider judge outcomes ({provider: {reason: n}}) to the checkpoint, so the progress doc keeps WHY each provider's
+    posts were dropped after the run ends. Fixed reason codes and counts only."""
+    for prov, reasons in (by or {}).items():
+        agg = cp["provider_state"].setdefault("funnel", {}).setdefault(str(prov)[:24], {})
+        for why, n in (reasons or {}).items(): agg[str(why)[:24]] = agg.get(str(why)[:24], 0) + int(n or 0)
+
 def provider_badges(cp):
-    """{provider: {posts, fails, last}} for the live runner badges: the waterfall counters (counts and status codes only)."""
-    return {k: {"posts": int(v.get("posts", 0)), "fails": int(v.get("fails", 0)), "last": v.get("last")}
-            for k, v in (cp.get("provider_state", {}).get("waterfall") or {}).items()}
+    """{provider: {posts, fails, last[, reasons]}} for the live runner badges: the waterfall counters (counts and status codes only) plus the
+    per-provider judge outcomes when the connector reported them."""
+    ps = cp.get("provider_state", {}) or {}
+    out = {k: {"posts": int(v.get("posts", 0)), "fails": int(v.get("fails", 0)), "last": v.get("last")} for k, v in (ps.get("waterfall") or {}).items()}
+    for k, r in (ps.get("funnel") or {}).items(): out.setdefault(k, {"posts": 0, "fails": 0, "last": None})["reasons"] = dict(r)
+    return out

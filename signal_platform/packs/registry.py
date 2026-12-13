@@ -32,5 +32,6 @@ def apply(icp):
     word = COUNTRY_WORD.get(mod.COUNTRY)
     if word and locs and not any(word.lower() in x.lower() for x in locs): icp["target_locations"] = locs[:-1] + [f"{locs[-1]}, {word}"]
     icp["_pack"] = {"pack": mod.NAME, "sub_niche": pk["sub_niche"], "phrases": list(pk["phrases"]), "scopes": list(mod.COMMUNITY),
-                    "portals": list(mod.PORTALS), "dev": list(pk.get("dev") or ())}
+                    "portals": list(mod.PORTALS), "dev": list(pk.get("dev") or ()),
+                    "topic": list(pk.get("topic") or ()), "tours": list(pk.get("tours") or ())}
     return icp

@@ -2,6 +2,7 @@
 cities, corridors/areas, the asset being bought, legal terms and the budget band. No client, city or site list is hard-coded here."""
 import re
 from signal_platform.adapters import b2b_geo as geo
+from signal_platform.packs import localities
 
 NAME = "b2c_public_intent"
 LEGAL_KNOWN = frozenset({"nmrda", "rl", "rera", "dtcp", "mmrda", "pmrda", "hmda", "bda", "bbmp", "cmda", "dda", "rda", "ts"})
@@ -48,16 +49,20 @@ def build(icp):
     cap = {w.lower() for w in _words(texts) if (w[0].isupper() and w[1:].islower()) or w.isupper()}
     legal = sorted(w for w in (x.lower() for x in _words(texts + [off])) if w in LEGAL_KNOWN)
     skip = STOP | set(cities) | LEGAL_KNOWN
+    country = geo.country(icp)
     corridors = sorted(w for w in cap if len(w) > 3 and w not in skip and not w.isdigit())
+    corridors += [x for x in localities.of(country, cities) if x not in corridors]   # Besa / MIHAN / Wardha Road are Nagpur too
     freq = {}
     for w in (x.lower() for x in _words([str(k) for k in icp.get("target_keywords") or []])):
         if len(w) > 2 and w not in skip and w not in corridors and not w.isdigit() and w not in {"for", "buy"}: freq[w] = freq.get(w, 0) + 1
     assets = sorted(freq, key=lambda w: (w not in SYNONYMS, -freq[w], w))[:4]
-    core = [assets[0], *SYNONYMS.get(assets[0], (assets[0] + "s",))] if assets else []
-    amounts = money_values(" ".join(texts) + " " + off)
+    core = [w for a in assets for w in (a, *SYNONYMS.get(a, (a + "s",)))] + [str(w).lower() for w in pk.get("topic") or ()]
+    core = list(dict.fromkeys(core))                     # every asset the buyer may ask about (plot AND flat), plus the pack's topic words
+    segs = [str(x) for x in icp.get("target_buyer_segments") or []]   # "Home buyers with Rs 24L budget": the budget often lives here
+    amounts = money_values(" ".join(texts + segs) + " " + off)
     c = sorted(amounts)[len(amounts) // 2] if amounts else None
     budget = (round(c * 0.6, 1), round(c * 1.4, 1), c) if c else None
-    return {"cities": cities, "country": geo.country(icp), "corridors": corridors, "assets": assets, "core": core, "legal": legal, "budget": budget,
+    return {"cities": cities, "country": country, "corridors": corridors, "assets": assets, "core": core, "legal": legal, "budget": budget,
             "offering": re.sub(r"\s+", " ", off).strip(" ,.-")[:90], "label": (cities or [""])[0].title(),
             "phrases": list(pk.get("phrases") or ()), "scopes": list(pk.get("scopes") or ()), "portals": list(pk.get("portals") or ()),
-            "dev": list(pk.get("dev") or ()), "sub_niche": pk.get("sub_niche")}
+            "dev": list(pk.get("dev") or ()), "tours": list(pk.get("tours") or ()), "sub_niche": pk.get("sub_niche")}

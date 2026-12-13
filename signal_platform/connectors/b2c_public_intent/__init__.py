@@ -38,28 +38,28 @@ def _collect(s, prof, cc, rnd, ok, workers, sink, allow=()):
         if not ok() or not items or "serper" in wf.down: break
         code, res = serper.search_status(s, items[0][0], cc, tbs)      # one probe first: a spent key costs one request, not one per query
         if wf.record("serper", code, len(res)): break
-        posts += res
+        posts += _via(res, "serper")
         with ThreadPoolExecutor(workers) as ex:
             for code, res in ex.map(lambda it: serper.search_status(s, it[0], cc, tbs) if ok() and "serper" not in wf.down else (200, []), items[1:]):
-                wf.record("serper", code, len(res)); posts += res
+                wf.record("serper", code, len(res)); posts += _via(res, "serper")
         if sink: sink.stats["candidates"] = len(posts)
     if len(posts) < FREE_MIN and ok():                                              # Serper thin or down: the Rs 0 search tier runs too
         if not posts: log.warning("b2c serper empty (%s): free / keyed search tier", "SERPER_QUOTA_EXHAUSTED" if quota.exhausted() else "no results")
         fall = pw.Waterfall(_search_tier(s, cc, use), stats)
         with ThreadPoolExecutor(min(workers, 4)) as ex:
-            for _n, res in ex.map(lambda it: fall.search(it[0]) if ok() and fall.live() else (None, []), items[:ENGINE_QUERIES]): posts += res
+            for _n, res in ex.map(lambda it: fall.search(it[0]) if ok() and fall.live() else (None, []), items[:ENGINE_QUERIES]): posts += _via(res, _n)
         if sink: sink.stats["candidates"] = len(posts)
         if ok() and use("news_rss"):
             code, got = news.collect_status(s, prof, ok)
-            if code is not None: wf.record("news_rss", code, len(got)); posts += got
+            if code is not None: wf.record("news_rss", code, len(got)); posts += _via(got, "news_rss")
     if ok() and use("reddit"):
         code, got = reddit.collect_status(s, prof, rnd, ok)
-        if code is not None: wf.record("reddit", code, len(got)); posts += got
+        if code is not None: wf.record("reddit", code, len(got)); posts += _via(got, "reddit")
     if ok() and use("reddit"):
         code, got = reddit.comments_status(s, posts, ok)
-        if code is not None: wf.record("reddit_comments", code, len(got)); posts += got
+        if code is not None: wf.record("reddit_comments", code, len(got)); posts += _via(got, "reddit_comments")
     if ok() and (use("reddit") or use("youtube")) and youtube.key():                # community wave; official API only
-        code, got = youtube.collect(s, prof, rnd, ok); wf.record("youtube", code or 0, len(got)); posts += got
+        code, got = youtube.collect(s, prof, rnd, ok); wf.record("youtube", code or 0, len(got)); posts += _via(got, "youtube")
     if sink:
         used = [n for n, st in stats.items() if st["posts"]]
         sink.stats["provider"] = "+".join(used) if used else ("direct_free_feeds" if use("ddg") or use("news_rss") else "reddit")
@@ -69,19 +69,29 @@ def _collect(s, prof, cc, rnd, ok, workers, sink, allow=()):
         if k not in best or (p.get("date") and not best[k].get("date")): best[k] = p
     return list(best.values())
 
+def _via(posts, name):
+    """Tag each post with the provider that found it (for the per-provider funnel; counts only, never logged per post)."""
+    for p in posts or (): p.setdefault("via", name or "other")
+    return posts or []
+
+def funnel_line(by):
+    """'youtube:ok=2,offgeo=5 | tavily:no_intent=40': per-provider rejection counts. Provider and reason names are fixed codes, never post text."""
+    return " | ".join(f"{v}:" + ",".join(f"{k}={n}" for k, n in sorted(c.items())) for v, c in sorted(by.items())) or "none"
+
 def fetch(icp, deadline, s=None, workers=10, sink=None, rnd=0, skip=()):
     """Signals for real public buyers, freshest first. Never raises; stops at `deadline`; with `sink` (a Feed) each kept lead is pushed at once."""
     icp, s = icp or {}, s or http.session()
     s.deadline = deadline
     ok = lambda: time.time() < deadline and not (sink and sink.cancel)
     prof, seen, sigs, n = profile.build(icp), (skip if isinstance(skip, set) else set(skip)), [], collections.Counter()
+    by = collections.defaultdict(collections.Counter)
     cap, now = max(60, 3 * int(icp.get("target_lead_count") or 20)), dt.datetime.now(dates.UTC)
     try:
         if not serper.key(): log.warning("SERPER_API_KEY_MISSING: b2c_public_intent uses public feeds only")
         if sink: sink.stats["stage"] = "Filtering Geo & Directories"
         boxed = []
         if rnd == 0 and (icp.get("container_urls") or icp.get("container_rows")):     # owner-given containers: first burst of the run only
-            cst, boxed = containers.collect(s, prof, icp, ok)
+            cst, boxed = containers.collect(s, prof, icp, ok); _via(boxed, "container")
             if sink:
                 wf = sink.stats.setdefault("waterfall", {})
                 for k, v in cst.items(): wf[f"container_{k}"] = {"calls": v["calls"], "posts": v["posts"], "fails": int(v["last"] not in (200, None)), "last": v["last"]}
@@ -93,7 +103,7 @@ def fetch(icp, deadline, s=None, workers=10, sink=None, rnd=0, skip=()):
             if c in seen: continue
             seen.add(c)
             why, lead = classify.judge(prof, p, now)
-            n[why] += 1
+            n[why] += 1; by[str(p.get("via") or "other")[:24]][why] += 1
             if sink:
                 sink.stats["crawled"] += 1; sink.stats["contacts"] += why not in HARD; sink.stats["filtered_out"] += why != "ok"
                 if why in DROP_MAP and "drops" in sink.stats: sink.stats["drops"][DROP_MAP[why]] += 1
@@ -107,4 +117,6 @@ def fetch(icp, deadline, s=None, workers=10, sink=None, rnd=0, skip=()):
         if sink: sink.done = True
     log.warning("b2c funnel: candidates=%d portal=%d seller=%d offgeo=%d stale=%d no_intent=%d low_score=%d accepted=%d", sum(n.values()), n["portal"], n["seller"],
                 n["offgeo"], n["stale"], n["no_intent"], n["low_score"], n["ok"])
+    log.warning("b2c funnel by provider: %s", funnel_line(by))
+    if sink: sink.stats["funnel_by_provider"] = {k: dict(v) for k, v in by.items()}
     return sigs[:cap]
