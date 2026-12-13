@@ -1,0 +1,70 @@
+name: signal-bulk-worker
+# The Signal: manual bulk worker. Each matrix shard runs the campaign worker loop for a bounded time against Neon + Upstash over TLS.
+# stdout is numeric telemetry only (signal_platform/runtime/log_sanitizer.py); no artifacts, no caches, read-only repo token.
+on:
+  workflow_dispatch:
+    inputs:
+      campaign_id:
+        description: "Campaign UUID to run (empty = any queued campaign)"
+        required: false
+        default: ""
+      total_shards:
+        description: "Shards (1-8)"
+        required: true
+        default: "4"
+        type: choice
+        options: ["1", "2", "3", "4", "5", "6", "7", "8"]
+      target_leads:
+        description: "Lead target across all shards"
+        required: true
+        default: "100"
+permissions:
+  contents: read
+concurrency:
+  group: signal-bulk-worker
+  cancel-in-progress: false
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      shards: ${{ steps.m.outputs.shards }}
+    steps:
+      - id: m
+        env:
+          N: ${{ inputs.total_shards }}
+        run: |
+          case "$N" in [1-8]) ;; *) echo "status=bad_input"; exit 1;; esac
+          echo "shards=[$(seq -s, 1 "$N")]" >> "$GITHUB_OUTPUT"
+  shard:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    env:
+      SIGNAL_APP_DSN: ${{ secrets.DATABASE_URL }}
+      SIGNAL_REDIS_URL: ${{ secrets.REDIS_URL }}
+      TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+      YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+      SIGNAL_WORKER: "0"
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Signal deps
+        run: pip install -q -r signal_platform/requirements.txt > /dev/null
+      - name: Run shard
+        env:
+          CAMPAIGN: ${{ inputs.campaign_id }}
+          TARGET: ${{ inputs.target_leads }}
+          OF: ${{ inputs.total_shards }}
+          SHARD: ${{ matrix.shard }}
+        run: python -m signal_platform.runtime.bulk_shard --shard "$SHARD" --of "$OF" --campaign "$CAMPAIGN" --target "$TARGET" --seconds 1500 2>&1
