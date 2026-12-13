@@ -42,4 +42,24 @@ GENERIC_COMMENT = re.compile(r"^\s*(?:nice|good|great|awesome|superb|best|wow|am
 BROKER_COMMENT = re.compile(r"\b(?:i|we) (?:have|also have|sell|deal in|provide|offer)\b[^.?!]{0,40}\b(?:plots?|flats?|layouts?|projects?|properties|options)|"
                             r"\bcontact (?:me|us) for\b|\bdm (?:me|us) for\b|\bour (?:company|firm|agency|project|layout)\b|\bbroker\b|\bagent here\b|"
                             r"\b(?:check|visit) (?:my|our) (?:channel|page|profile|website)|\bsubscribe\b|\bfor (?:more|best) (?:plots|deals|options)\b", re.I)
+# A short viewer ask under a property container ("Location?", "EMI?", "Kitne ka hai", "Number please"): one of the buyer words below, in a
+# comment of at most SHORT_WORDS words that is a question (a "?", a Hinglish / polite ask word, or a bare 1-4 word ask). Statements and praise
+# ("rates are increasing", "nice location", "price is too high") are not asks; broker / seller checks run before this in classify.
+SHORT_WORDS = 15
+SHORT_ASK = re.compile(r"\b(?:rates?|price|prices|cost|costs|location|loc|details?|detail|contact|emi|loan|sq\.?\s?f(?:ee)?t|sqft|size|number|no\.|"
+                       r"kitne|kitna|kitni|kaha|kahan|interested|available|address|map|(?:pls|plz|please)\s+dm|dm\s+(?:details|price|rate|number))\b", re.I)
+ASK_WORD = re.compile(r"\?|\b(?:kya|kitna|kitne|kitni|kaha|kahan|kab|kaise|batao|bataiye|bata|bhejo|bhej|please|pls|plz|chahiye|milega|milegi|"
+                      r"send|share|dm|what|where|how much|how|which|any|total)\b", re.I)
+STATEMENT = re.compile(r"\b(?:is|are|was|were|has|have|will|going|getting|too|very|so)\b|\b(?:nice|good|great|best|prime|excellent|awesome|superb|"
+                       r"beautiful|amazing|perfect|fair|cheap|costly|expensive|high|low)\b", re.I)
+PHONE_IN_TEXT = re.compile(r"(?:\+?91[\s\-]?)?[6-9]\d{4}[\s\-]?\d{5}")
+
+def short_ask(t):
+    """True when a short comment is a buyer question (see SHORT_ASK). A comment that carries a phone number is never a short ask: that is a
+    seller sharing a number."""
+    n = len(t.split())
+    if not t or n > SHORT_WORDS or PHONE_IN_TEXT.search(t) or not SHORT_ASK.search(t): return False
+    if STATEMENT.search(t) and "?" not in t: return False
+    return bool(ASK_WORD.search(t)) or n <= 4
+
 CONTACT_ASK = re.compile(r"\b(?:call|ring|contact|whats\s?app|message|msg)\s+(?:me|karo|kijiye|kro|on)\b|\bmy (?:number|no\.?|whatsapp|email)\b|\bmera (?:number|no)\b", re.I)

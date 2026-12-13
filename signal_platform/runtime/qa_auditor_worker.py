@@ -32,7 +32,7 @@ def off_industry(row, icp):
     brief = registry.apply(dict(icp))
     terms = niche.core_terms(brief)
     if not terms: return False
-    if niche.foreign(brief, ident, row.get("domain") or "") and not niche.hits(terms, ident): return True
+    if niche.foreign(brief, ident, row.get("domain") or "") and not (niche.hits(terms, ident) or niche.vhit(brief, ident)): return True
     if not ("niche_terms" in o or o.get("matched_terms")): return False      # older lead with no matched terms saved: only the rule above applies
     seen = " ".join(str(x or "") for x in (ident, o.get("evidence_snippet"), o.get("pain_or_achievement"),
                                           " ".join(o.get("niche_terms") or []), " ".join(o.get("matched_terms") or [])))
