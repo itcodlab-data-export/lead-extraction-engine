@@ -104,3 +104,5 @@ Faiz: (1) add the approval line (see blocker 1) at the bottom of CHANGELOG.md on
 - 2026-12-13 Signal Slice F1: B2C comments inherit the video / thread's city, locality, topic and budget; buyer-first YouTube search; per-provider funnel (docs/signal/STATE.md).
 - 2026-12-13 Signal Slice F2: B2B core-niche gate in scorer + QA auditor (off_industry), QA recheck of passed B2B leads (docs/signal/STATE.md).
 - 2026-12-13 Signal Slice F3: manual GitHub Actions bulk worker (1-8 shards, numeric-only logs, TLS only) (docs/signal/STATE.md).
+- 2026-12-13 Signal Slice F4: asset words are never treated as places in B2C geo (docs/signal/STATE.md).
+- 2026-12-13 Signal Slice F5: B2B niche gate needs most words of a segment phrase (docs/signal/STATE.md).

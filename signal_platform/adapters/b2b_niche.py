@@ -38,6 +38,16 @@ def core_terms(icp):
            str(icp.get("sub_niche") or "").replace("_", " ")]
     return list(dict.fromkeys(w for s in src for w in words(s)))
 
+def phrases(icp):
+    """Core-word lists, one per segment part / keyword / offering phrase ("Real Estate Builders" -> [real, estate, builders])."""
+    src = [*(icp.get("target_buyer_segments") or []), *(icp.get("target_keywords") or []), icp.get("client_offering") or ""]
+    return [ws for ws in (words(p) for s in src for p in re.split(r"[/&,;|]", str(s))) if ws]
+
+def matches(icp, text):
+    """True when at least one brief phrase is present: half or more of its core words ("real estate builders" needs two of three, so a
+    lone "real" or "estate" never counts; "soft toy" is met by "toy")."""
+    return any(hits(ws, text) * 2 >= len(ws) for ws in phrases(icp))
+
 def foreign(icp, ident, domain=""):
     """The other industry the company's own name / title (`ident`) or its domain names, when the brief never mentions it; else ''."""
     brief = " ".join(core_terms(icp))
@@ -51,4 +61,4 @@ def off_industry(icp, ident, head, domain=""):
     name / title / domain names another industry and no core term. A brief with only generic modifiers (no core word) cannot be checked."""
     terms = core_terms(icp)
     if not terms: return False
-    return not hits(terms, head) or (bool(foreign(icp, ident, domain)) and not hits(terms, f"{ident} {domain}"))
+    return not matches(icp, head) or (bool(foreign(icp, ident, domain)) and not hits(terms, f"{ident} {domain}"))

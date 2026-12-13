@@ -117,3 +117,5 @@ APPROVED-BY-FAIZ: 2026-11-26 PR4 protected files ok
 - 2026-12-13 Signal Slice F1: short Nagpur buyer comments under property videos now count; YouTube searches buyer videos first. No migration.
 - 2026-12-13 Signal Slice F2: B2B leads must match the campaign's own niche words; generic wholesaler / distributor matches and other-industry companies are dropped. No migration.
 - 2026-12-13 Signal Slice F3: manual bulk worker workflow with numbers-only logs; needs DATABASE_URL and REDIS_URL GitHub secrets. No migration.
+- 2026-12-13 Signal Slice F4: B2C geo no longer counts asset words (2BHK, Flat) as localities. No migration.
+- 2026-12-13 Signal Slice F5: B2B niche gate matches whole segment phrases, not single loose words. No migration.

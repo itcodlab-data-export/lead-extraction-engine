@@ -11,6 +11,7 @@ STOP = frozenset({"looking", "for", "the", "and", "near", "around", "best", "are
                   "residential", "commercial", "affordable", "ready", "new", "city", "town", "nagar", "colony", "east", "west", "north", "south", "central", "india", "real", "estate"})
 COUNTRY_WORDS = frozenset({"india", "usa", "us", "uk", "uae", "united", "states", "kingdom", "emirates", "any", "worldwide", "global"})
 SYNONYMS = {"plot": ("plots", "land", "layout", "layouts"), "flat": ("flats", "apartment", "apartments"), "house": ("houses", "home", "homes", "villa", "villas")}
+TOPIC_WORDS = frozenset([*SYNONYMS, *(w for v in SYNONYMS.values() for w in v)])   # an asset word ("Flat", "2BHK") is never a place
 UNIT = {"l": 1.0, "lac": 1.0, "lacs": 1.0, "lakh": 1.0, "lakhs": 1.0, "cr": 100.0, "crore": 100.0, "crores": 100.0}
 MONEY = re.compile(r"(\d+(?:\.\d+)?)\s*(lakhs?|lacs?|crores?|cr|l)\b", re.I)
 INDIAN_DIGITS = re.compile(r"\b(\d{1,2}),(\d{2}),(\d{3})\b")
@@ -50,7 +51,7 @@ def build(icp):
     legal = sorted(w for w in (x.lower() for x in _words(texts + [off])) if w in LEGAL_KNOWN)
     skip = STOP | set(cities) | LEGAL_KNOWN
     country = geo.country(icp)
-    corridors = sorted(w for w in cap if len(w) > 3 and w not in skip and not w.isdigit())
+    corridors = sorted(w for w in cap if len(w) > 3 and w not in skip and w.isalpha() and w not in TOPIC_WORDS and w not in (pk.get("topic") or ()))
     corridors += [x for x in localities.of(country, cities) if x not in corridors]   # Besa / MIHAN / Wardha Road are Nagpur too
     freq = {}
     for w in (x.lower() for x in _words([str(k) for k in icp.get("target_keywords") or []])):

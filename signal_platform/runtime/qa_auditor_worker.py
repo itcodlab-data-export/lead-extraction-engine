@@ -36,7 +36,7 @@ def off_industry(row, icp):
     if not ("niche_terms" in o or o.get("matched_terms")): return False      # older lead with no matched terms saved: only the rule above applies
     seen = " ".join(str(x or "") for x in (ident, o.get("evidence_snippet"), o.get("pain_or_achievement"),
                                           " ".join(o.get("niche_terms") or []), " ".join(o.get("matched_terms") or [])))
-    return not niche.hits(terms, seen)
+    return not niche.matches(brief, seen)
 
 def verdict(row, pf, portals=(), icp=None):
     """(status, reason, learn) for one lead row: status passed / review / scrap; learn = (kind, value) to record, or None. `icp` (the
