@@ -11,7 +11,8 @@ KINDS = (                                                          # (kind, patt
     ("portal", rf"\bbuy{_SEP}(?:sell|rent)\b|\b(?:rent|sell){_SEP}buy\b|post (?:your )?(?:free )?(?:property|ad)\b|property portal|"
                r"real ?estate (?:portal|marketplace|agents?|brokers?|consultants?|advisors?)|property (?:dealers?|consultants?|brokers?|advisors?|exchange|search)|"
                r"\brealtors?\b|\bbrokers?\b|\bbrokerage\b|\d[\d,]*\+\s*(?:new |verified |upcoming )?(?:launch )?(?:projects|properties|listings|builders)|"
-               r"(?:top|all|leading) builders (?:in|of)\b|compare (?:projects|properties|builders)", "head"),
+               r"(?:top|all|leading) builders (?:in|of)\b|compare (?:projects|properties|builders)|"
+               r"(?:new launch|upcoming|new) projects in [a-z ]{3,30}(?:,|&| and )\s*[a-z]", "head"),   # one page listing many cities' projects
     ("tender", r"\be-?tenders?\b|tender (?:notices?|alerts?|search|information|portal|documents?|results?)|(?:latest|government|online|all) tenders\b|"
                r"bid (?:alerts?|documents?)|project (?:leads|intelligence|tracker)|tenders? (?:in|from) (?:india|all)", "head"),
     ("jobs", r"job (?:portal|search|seekers?|alerts?|openings in|vacancies in)|\bjobs in \w+|find (?:your )?(?:dream )?jobs?\b|apply (?:for|to) jobs|"
@@ -20,7 +21,8 @@ KINDS = (                                                          # (kind, patt
     ("agency", r"digital marketing|\bseo (?:services|agency|company|experts?)\b|web(?:site)? (?:design(?:ing)?|development) (?:company|agency|services)|"
                r"\bweb developers?\b|app development (?:company|agency|services)|software (?:development )?company|"
                r"lead generation (?:company|agency|services)|advertising agency|\bad agency\b|branding agency|it (?:services|solutions) company", "head"),
-    ("media", r"\bmagazine\b|news (?:portal|website)|latest (?:industry )?news|breaking news|\be-?paper\b|business news", "id"),
+    ("media", r"\bmagazine\b|news (?:portal|website)|latest (?:industry )?news|breaking news|\be-?paper\b|business news|"
+              r"\b[a-z]{3,}media\b|\bmedia (?:house|group|network|kit)\b|advertise with us|readership", "id"),
     ("franchise_directory", r"franchise (?:directory|consult\w+|portal|expo|marketplace)|franchises? for sale|franchise business opportunities|"
                             r"(?:\d+\+?|top|best|list of) franchises\b|business opportunit\w+", "id"),
     ("government", r"government of [a-z ]{3,30}(?:undertaking|enterprise|joint venture|company)|(?:govt|government)\.? undertaking|"

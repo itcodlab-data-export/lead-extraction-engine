@@ -11,15 +11,18 @@ TEMPLATES = (("search", "{seg} {city} new project launch {kw}"), ("search", "{se
 CITIES = 24                                        # places a run rotates through (brief places first, then the state's cities)
 
 def build(icp, cap=40, start=0):
+    """Every (place, segment, template) once per cycle: place turns fastest, then segment, then template. Regression (F11): the old
+    k-index tied each segment + template pair to 3 of the 24 places, so a run only ever had 72 distinct queries and repeated them."""
     cities = osm.cities(icp, CITIES) or [(icp.get("target_locations") or [""])[0]]
     segs = icp.get("target_buyer_segments") or icp.get("target_keywords") or []
     parts = [p.strip() for s in segs for p in re.split(r"[/&,;]", str(s)) if len(p.strip()) > 3] or [""]
     kw = (icp.get("target_keywords") or [""])[0]
-    out, k = [], start
-    while len(out) < cap and k < start + cap * 3:
-        seg, city = parts[k % len(parts)], cities[(k + k // len(parts)) % len(cities)]
-        kind, tpl = TEMPLATES[k % len(TEMPLATES)]
+    c, sg, n = len(cities), len(parts), len(cities) * len(parts) * len(TEMPLATES)
+    out, have = [], set()
+    for k in range(start, start + n):
+        if len(out) >= cap: break
+        i = k % n
+        city, seg, (kind, tpl) = cities[i % c], parts[(i // c) % sg], TEMPLATES[(i // (c * sg)) % len(TEMPLATES)]
         q = " ".join(tpl.format(seg=seg, city=city, kw=kw).split())
-        if (kind, q) not in {(a, b) for a, b, *_ in out}: out.append((kind, q, city, seg))
-        k += 1
+        if (kind, q) not in have: have.add((kind, q)); out.append((kind, q, city, seg))
     return out

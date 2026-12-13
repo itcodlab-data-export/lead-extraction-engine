@@ -88,8 +88,9 @@ def _stats(s, vids):
 
 ORDERS = ("relevance", "viewCount", "date")    # viewCount finds the busy containers, where most buyer questions are asked
 BUSY = 50                                      # a container with this many comments or more is mined deeper
+VIDEOS = 15                                    # results per search: a search costs 100 units whatever maxResults is, so deeper ranks are free containers
 
-def discover_containers(s, prof, rnd, ok, videos=8, searches=3):
+def discover_containers(s, prof, rnd, ok, videos=VIDEOS, searches=3):
     """Auto-container discovery: (status, [video]) for the campaign's own place + property videos (container_ok), each with its `comments`
     count, most comments first; zero-comment videos are dropped. Searches rotate relevance / viewCount / date over the buyer-first queries;
     videos.list (1 unit per 50 ids) gives the counts. When it fails every container is kept with an unknown count."""
@@ -107,7 +108,7 @@ def discover_containers(s, prof, rnd, ok, videos=8, searches=3):
     found = [{**v, "comments": counts.get(v["id"])} for v in vids.values() if counts.get(v["id"], 1) > 0]
     return 200, sorted(found, key=lambda v: -(v["comments"] if v["comments"] is not None else 1))
 
-def collect(s, prof, rnd, ok, videos=8, pages=2, searches=3):
+def collect(s, prof, rnd, ok, videos=VIDEOS, pages=2, searches=3):
     """(status, posts): viewer comments (&lc= permalinks) from the discovered containers, busiest first; a busy container (BUSY+ comments)
     gets 3 extra comment pages. Status 0 / 403 / 429 lets the waterfall move on."""
     if not key(): return None, []
