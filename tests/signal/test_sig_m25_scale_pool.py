@@ -142,9 +142,10 @@ def test_serper_global_pause_only_when_every_key_is_spent(monkeypatch):
 def test_registry_accepts_the_plural_key_variable(monkeypatch):
     from signal_platform.security import source_registry as reg
     _clean_env(monkeypatch)
-    assert reg.missing_credentials("b2c_public_intent") == ["SERPER_API_KEY"]
-    monkeypatch.setenv("SERPER_API_KEYS", K1)
-    assert reg.missing_credentials("b2c_public_intent") == []
+    monkeypatch.delenv("YOUTUBE_API_KEY", raising=False); monkeypatch.delenv("YOUTUBE_API_KEYS", raising=False)
+    assert reg.missing_credentials("youtube") == ["YOUTUBE_API_KEY"]
+    monkeypatch.setenv("YOUTUBE_API_KEYS", K1)
+    assert reg.missing_credentials("youtube") == []
 
 # ---------- 4. SearXNG SSRF allowlist ----------
 def test_searxng_only_calls_its_configured_host(monkeypatch):

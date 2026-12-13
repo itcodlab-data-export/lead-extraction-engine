@@ -1,12 +1,12 @@
 """Free-tier API key pools for search / data providers (Rs 0 core rule: several free keys, never a paid plan). Each provider reads a
 comma-separated list (e.g. TAVILY_API_KEYS=k1,k2,k3) plus the older single-key variable (TAVILY_API_KEY), deduplicated, from the environment only.
-Keys are handed out round-robin; a key that answers with a quota / auth / rate error (401, 402, 403, 429, or 400 "credits") cools down on its own
+Keys are handed out round-robin; a key that answers with a quota / auth / rate error (401, 402, 403, 429, Tavily 432 / 433, or 400 "credits") cools down on its own
 while the other keys keep working. Keys are NEVER logged or returned in stats: stats carry counts only (keys, cooling). Thread-safe."""
 import os, threading, time
 
 ENV = {"serper": ("SERPER_API_KEYS", "SERPER_API_KEY"), "brave": ("BRAVE_API_KEYS", "BRAVE_API_KEY"),
        "tavily": ("TAVILY_API_KEYS", "TAVILY_API_KEY"), "youtube": ("YOUTUBE_API_KEYS", "YOUTUBE_API_KEY")}
-COOLDOWN = {401: 6 * 3600, 402: 6 * 3600, 403: 1800, 429: 120}          # seconds a key rests after that answer
+COOLDOWN = {401: 6 * 3600, 402: 6 * 3600, 403: 1800, 429: 120, 432: 6 * 3600, 433: 6 * 3600}   # seconds a key rests; 432 / 433 = Tavily plan limit
 MAX_KEYS = 20
 
 NOT_QUOTA = ("commentsDisabled", "forbiddenByOwner")                   # a 403 about one item (YouTube comments off), not about the key

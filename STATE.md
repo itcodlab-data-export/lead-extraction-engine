@@ -108,3 +108,4 @@ Faiz: (1) add the approval line (see blocker 1) at the bottom of CHANGELOG.md on
 - 2026-12-13 Signal Slice F5: B2B niche gate needs most words of a segment phrase (docs/signal/STATE.md).
 - 2026-12-13 Signal Slice F6: B2C buyers approved by the classifier are saved (no phrase filter, campaign city stamped) (docs/signal/STATE.md).
 - 2026-12-13 Signal Slice F7: over-filter fixes from live drop telemetry (B2B vertical synonyms, phone stands in for email, B2C short asks, YouTube container discovery, vector logo) (docs/signal/STATE.md).
+- 2026-12-13 Signal Slice F8: b2c_public_intent keyless in source registry; bulk worker maps SERPER_API_KEY by name; B2B Tavily fallback after Serper (docs/signal/STATE.md).

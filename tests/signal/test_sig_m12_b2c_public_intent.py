@@ -192,4 +192,4 @@ def test_runner_saves_b2c_leads_with_outreach_and_no_private_contact(db, monkeyp
     assert all(need <= set(r["outreach"]) for r in rows)
 
 def test_registry_exposes_connector_default_on_and_needs_only_the_serper_key(monkeypatch):
-    assert reg.REGISTRY[b2c.NAME][1] == ("SERPER_API_KEY",) and b2c.NAME in reg.DEFAULT_ON
+    assert reg.REGISTRY[b2c.NAME][1] == () and b2c.NAME in reg.DEFAULT_ON          # keyless since F8: Serper optional (M15 fallback)
