@@ -7,7 +7,7 @@ import os, queue, re, threading, time
 from signal_platform.db import session, state_machine as sm, credits, journal, settle
 from signal_platform.runtime import leases, icp, reaper, progress, search_status, waves, campaign_planner, qa_learning as ql, qa_auditor_worker
 from signal_platform.security import source_registry as reg
-from signal_platform.packs import registry as packs
+from signal_platform.packs import registry as packs, regions
 from signal_platform.adapters import legacy_sources as ls, b2b_discovery, provider_pool as kp, search_quota as quota
 
 MAX_SEC = int(os.environ.get("SIGNAL_RUN_MAX_SEC", "1500"))
@@ -50,6 +50,7 @@ def _stream(name, i, trk, res, rnd=0, skip=(), budget=None):
     if feed.stats.get("waterfall"): res["waterfall"] = {k: dict(v) for k, v in feed.stats["waterfall"].items()}
     if feed.stats.get("funnel_by_provider"): res["funnel_by_provider"] = {k: dict(v) for k, v in feed.stats["funnel_by_provider"].items()}
     if "pending" in feed.stats: res["pending"] = list(feed.stats["pending"])
+    res["fresh"] = int(feed.stats.get("fresh") or 0)          # NEW sites / posts this burst found (not seen in earlier bursts)
     sigs, res["err"] = box.get("r", ([], "NO_RESULT"))
     if not feed.stats["accepted"]: yield from sigs   # connector that ignored the sink (older/mocked): save what it returned
 
@@ -71,12 +72,13 @@ def _missing(cand, need, b2c=False):
 def _words(v): return " ".join(re.sub(r"[^a-z]+", " ", str(v or "").lower()).split())
 
 def b2b_geo(sig, geo, locs=()):
-    """Campaign state / city slugs a B2B lead PROVES on its own site or listing (sig['place_text']): the state name, or a target city that the
-    brief places in that state; the city name for city_slug. Unproven slugs stay unset, so settlement still rejects the lead as GEO."""
+    """Campaign state / city slugs a B2B lead PROVES on its own site or listing (sig['place_text']): the state name, a target city that the
+    brief places in that state, or one of the state's main cities (packs/regions); the city name for city_slug. Unproven slugs stay unset, so settlement still rejects the lead as GEO."""
     text, out = f" {_words(sig.get('place_text'))} ", {}
     st, city = _words(geo.get("state_slug")), _words(geo.get("city_slug"))
     if st:
         towns = [_words(l.split(",")[0]) for l in (locs or []) if st in _words(l) and _words(l.split(",")[0]) != st]
+        towns += list(regions.cities_of_state("IN", st))           # a site that says "Pune" proves Maharashtra (main cities of the state)
         if f" {st} " in text or any(t and f" {t} " in text for t in towns): out["state_slug"] = geo["state_slug"]
     if city and f" {city} " in text: out["city_slug"] = geo["city_slug"]
     return out
@@ -212,7 +214,9 @@ def run_campaign(conn, tid, cid, token, worker_id="w1", redis=None):
                     if "pending" in res_: waves.set_pending(cp, name, res_["pending"])
                     cp["accepted_count"], cp["drop_reasons"] = ctx["accepted"], trk.drops()
                     _checkpoint(conn, tid, cid, cp, redis)
-                    if ctx["accepted"] == before and not res_.get("pending"): break   # dry burst and nothing left to read: no more supply this wave
+                    if ctx["accepted"] == before and not res_.get("pending") and not res_.get("fresh"): break   # nothing saved, nothing left to read
+                    # and no NEW site / post found: no more supply this wave. A burst that found new sites but saved none still moves on to the next
+                    # query window (regression: one unlucky burst ended the whole wave, so A stopped at 8 and B at 4 with waves unused)
             cp["cursor_state"].update(connector=0, burst=0)
         for name in [n for n in rids if n in ls.ICP_CONNECTORS]:   # paid-search state for the UI badge; the run already used free feeds
             search_status.mark(redis, quota.state() if kp.pool("serper").configured() else "NO_KEY")

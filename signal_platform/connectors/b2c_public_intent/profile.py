@@ -2,7 +2,7 @@
 cities, corridors/areas, the asset being bought, legal terms and the budget band. No client, city or site list is hard-coded here."""
 import re
 from signal_platform.adapters import b2b_geo as geo
-from signal_platform.packs import localities
+from signal_platform.packs import localities, regions
 
 NAME = "b2c_public_intent"
 LEGAL_KNOWN = frozenset({"nmrda", "rl", "rera", "dtcp", "mmrda", "pmrda", "hmda", "bda", "bbmp", "cmda", "dda", "rda", "ts"})
@@ -29,7 +29,15 @@ def _cities(icp):
         head = re.split(r"[,(]", str(loc))[0]                     # "Nagpur (MIHAN, Besa)": the city itself is a place too
         parts = [head] + ([p for p in re.split(r"[,/&;]", ",".join(inner))] if inner else [])
         out += [p.strip().lower() for p in parts if p.strip() and p.strip().lower() not in COUNTRY_WORDS]
+    whole = [str(loc).strip() for loc in icp.get("target_locations") or []]           # a WHOLE entry naming a state ("Maharashtra") adds its main
+    out += [c for c in regions.extra(geo.country(icp), whole) if c not in out]         # cities, so a Pune buyer counts; "Nagpur, Maharashtra" stays Nagpur
     return list(dict.fromkeys(out))
+
+def query_places(prof, rnd):
+    """Places this burst's searches name: the brief's first place always, plus one more of its places / expanded state cities, rotated by
+    burst, so a state-wide brief asks about Pune, Nashik ... in turn instead of the first city every burst."""
+    c = list(prof.get("cities") or ())
+    return c[:1] + ([c[1 + rnd % (len(c) - 1)]] if len(c) > 1 else [])
 
 def _texts(icp):
     off = str(icp.get("client_offering") or "")

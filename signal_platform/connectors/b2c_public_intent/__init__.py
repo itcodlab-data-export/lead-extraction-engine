@@ -102,6 +102,7 @@ def fetch(icp, deadline, s=None, workers=10, sink=None, rnd=0, skip=()):
             c = platforms.canon(p["url"])
             if c in seen: continue
             seen.add(c)
+            if sink: sink.stats["fresh"] = sink.stats.get("fresh", 0) + 1          # a post no earlier burst read: the runner keeps the wave going
             why, lead = classify.judge(prof, p, now)
             n[why] += 1; by[str(p.get("via") or "other")[:24]][why] += 1
             if sink:

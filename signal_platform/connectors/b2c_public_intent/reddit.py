@@ -4,7 +4,7 @@ import datetime as dt, json
 import xml.etree.ElementTree as ET
 from urllib.parse import quote
 from signal_platform.adapters import b2b_http as http
-from signal_platform.connectors.b2c_public_intent import dates, guard, outreach as ou
+from signal_platform.connectors.b2c_public_intent import dates, guard, outreach as ou, profile
 
 RSS = "https://www.reddit.com/r/{sub}/search.rss?q={q}&restrict_sr=on&sort=new&t=year"
 JSON = "https://www.reddit.com/r/{sub}/search.json?q={q}&restrict_sr=on&sort=new&t=year&limit=25&raw_json=1"
@@ -109,7 +109,7 @@ def collect_status(s, prof, rnd, ok, limit=12):
     """(status, posts): search a few communities for the asset near the campaign's places, at most `limit` requests per round. Status is 200 when
     any request answered, else the last refusal (403 / 429 / 0) so the UI shows that Reddit blocked this server instead of '200, 0 posts'."""
     subs = [c.replace(" ", "") for c in prof["cities"][:1]] + (list(NATIONAL) if prof["country"] == "IN" else [])
-    places = (prof["cities"][:1] + prof["corridors"]) or [""]
+    places = list(dict.fromkeys(profile.query_places(prof, rnd) + list(prof["corridors"]))) or [""]
     asset = (prof["assets"] or [""])[0]
     out, last, answered, refused = [], None, False, 0
     for i in range(limit):

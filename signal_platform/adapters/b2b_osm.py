@@ -30,13 +30,19 @@ def categories(icp):
     hit = [c for c in CATEGORIES if any(w in text for w in c[0])]
     return hit or [CATEGORIES[5]]
 
-def cities(icp):
-    out = []
-    for loc in icp.get("target_locations") or []:
+def cities(icp, cap=10):
+    """The brief's places (as written), then the main cities of a state it names, or the country's metros when it names only the country:
+    A "Maharashtra" entry gives Maharashtra, Mumbai, Pune, Nagpur ... instead of one place word for every query of the run."""
+    from signal_platform.adapters import b2b_geo as geo
+    from signal_platform.packs import regions
+    out, raw = [], [str(loc).strip() for loc in icp.get("target_locations") or []]   # a WHOLE entry that is a state expands; the state
+    for loc in icp.get("target_locations") or []:                                    # in "Nagpur, Maharashtra" only qualifies the city
         for part in re.split(r"[,;()/]", str(loc)):
             p = re.sub(r"\bNCR\b", "", part, flags=re.I).strip()
             if SAFE_CITY.match(p) and p.lower() not in COUNTRIES and p not in out: out.append(p)
-    return out[:10]
+    have = {p.lower() for p in out}
+    out += [c.title() for c in regions.extra(geo.country(icp), raw) if c not in have]
+    return list(dict.fromkeys(out))[:cap]
 
 def query(city, cats, limit=40):
     flt = "".join(f'nwr(area.a)["{k}"="{v}"]["name"];' for c in cats for k, v in c[2])

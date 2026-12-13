@@ -8,8 +8,10 @@ TEMPLATES = (("search", "{seg} {city} new project launch {kw}"), ("search", "{se
              ("places", "{seg} {city}"), ("search", "{seg} {city} contact us enquiry"), ("search", "{seg} {city} tender OR vendor registration OR procurement"),
              ("news", "{seg} {city} announces OR inaugurates OR opens"))
 
+CITIES = 24                                        # places a run rotates through (brief places first, then the state's cities)
+
 def build(icp, cap=40, start=0):
-    cities = osm.cities(icp)[:8] or [(icp.get("target_locations") or [""])[0]]
+    cities = osm.cities(icp, CITIES) or [(icp.get("target_locations") or [""])[0]]
     segs = icp.get("target_buyer_segments") or icp.get("target_keywords") or []
     parts = [p.strip() for s in segs for p in re.split(r"[/&,;]", str(s)) if len(p.strip()) > 3] or [""]
     kw = (icp.get("target_keywords") or [""])[0]
