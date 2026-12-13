@@ -48,7 +48,7 @@ class Feed:
     """Thread-safe hand-off of accepted signals + live funnel counters from the discovery thread to the runner (incremental save)."""
     def __init__(self):
         import queue; self.q, self.done, self.cancel = queue.Queue(), False, False
-        self.stats = {"candidates": 0, "crawled": 0, "contacts": 0, "filtered_out": 0, "accepted": 0, "stage": "Discovering Queries", "provider": "",
+        self.stats = {"candidates": 0, "fresh": 0, "crawled": 0, "contacts": 0, "filtered_out": 0, "accepted": 0, "stage": "Discovering Queries", "provider": "",
                       "drops": collections.Counter()}   # drop reason -> count (runtime/progress.DROPS keys only)
     def put(self, sig): self.q.put(sig); self.stats["accepted"] += 1
 
@@ -115,7 +115,7 @@ def fetch(icp, deadline, s=None, workers=14, sink=None, rnd=0, skip=()):
         def count(cs):                                                    # funnel counts each NEW site once (no carried / duplicate recount)
             if not sink: return
             fresh = {web.domain(c["root"]) for c in cs if c.get("root")} - known
-            known.update(fresh); sink.stats["candidates"] += len(fresh)
+            known.update(fresh); sink.stats["candidates"] += len(fresh); sink.stats["fresh"] = sink.stats.get("fresh", 0) + len(fresh)
         if carry:
             sigs += _judge(icp, cc, carry, s, ok, seen, cap, workers, sink, left)
         if not ok() or len(sigs) >= cap: return sigs[:cap]

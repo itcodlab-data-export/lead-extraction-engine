@@ -9,7 +9,7 @@ questions in the comments; no city or channel list is hard-coded."""
 import datetime as dt, json
 from urllib.parse import urlencode
 from signal_platform.adapters import b2b_http as http, provider_pool as kp
-from signal_platform.connectors.b2c_public_intent import dates, outreach as ou, platforms, score as sc
+from signal_platform.connectors.b2c_public_intent import dates, outreach as ou, platforms, profile, score as sc
 
 API = "https://www.googleapis.com/youtube/v3/"
 
@@ -69,7 +69,9 @@ def search_queries(prof, rnd, n=3):
     pool += [f"{city} {t}" for t in prof.get("tours") or ()] + [f"{city} {assets[0]}"]
     pool += [f"{city} {d}" for d in dict.fromkeys(list(prof.get("dev") or ()) + list(DEV))]
     pool = [" ".join(dict.fromkeys(q.split())) for q in dict.fromkeys(pool) if q.strip()]
-    return [pool[(rnd * n + i) % len(pool)] for i in range(min(n, len(pool)))]
+    out = [pool[(rnd * n + i) % len(pool)] for i in range(min(n, len(pool)))]
+    more = [f"{c} {assets[0]} {(_amounts(prof) or [''])[0]}".strip() for c in profile.query_places(prof, rnd)[1:]]
+    return (out[:n - 1] + more)[:n] if more and n > 1 else out     # a state-wide brief: one search per burst for a rotated state city
 
 def container_ok(prof, v):
     """A video is a buyer container only when its title / description names the campaign's place AND its asset; otherwise its comments

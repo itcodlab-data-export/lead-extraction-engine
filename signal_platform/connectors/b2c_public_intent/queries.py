@@ -1,6 +1,8 @@
 """First-person buyer-intent queries built ONLY from the campaign profile (asset, budget, city, corridors, legal terms) and a generic list of public
 communities. Works for any B2C niche and city; no result URLs are hard-coded. `rnd` rotates the window so every discovery round asks new questions."""
 
+from signal_platform.connectors.b2c_public_intent import profile
+
 PHRASES = ("looking for", "want to buy", "planning to buy", "suggest", "recommend", "best area", "which area", "anyone bought", "review", "is it worth buying", "budget")
 INDIA_SUBS = ("IndianRealEstate", "IndiaInvestments", "personalfinanceindia", "india")
 
@@ -19,7 +21,7 @@ def build(prof, rnd=0, cap=60):
     """[(query, scope)] - unique, deterministic, window `rnd` of the combination space."""
     S = scopes(prof)
     P = list(PHRASES) + list(prof.get("phrases") or ()) + [t.upper() for t in prof["legal"]] + (["sanctioned"] if prof["legal"] else [])
-    PL = (prof["cities"][:1] + prof["corridors"]) or [""]
+    PL = list(dict.fromkeys(profile.query_places(prof, rnd) + list(prof["corridors"]))) or [""]   # + one rotated state city per burst
     B, asset = budgets(prof), (prof["assets"] or [""])[0]
     out, seen, i = [], set(), rnd * cap
     while len(out) < cap and i < rnd * cap + cap * 6:

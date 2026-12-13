@@ -5,7 +5,7 @@ import re
 LOCALES = {  # cc -> (Bing params, DuckDuckGo kl, country-code TLD)
     "IN": ("cc=IN&mkt=en-IN&setlang=en", "in-en", "in"), "US": ("cc=US&mkt=en-US&setlang=en", "us-en", "us"),
     "GB": ("cc=GB&mkt=en-GB&setlang=en-GB", "uk-en", "uk"), "AE": ("cc=AE&mkt=en-AE&setlang=en", "xa-en", "ae")}
-HINTS = (("IN", r"india|mumbai|delhi|ncr|bengaluru|bangalore|pune|hyderabad|nagpur|ahmedabad|chennai|kolkata|jaipur|surat|lucknow|indore|noida|gurgaon|gurugram"),
+HINTS = (("IN", r"india|mumbai|delhi|ncr|bengaluru|bangalore|pune|hyderabad|nagpur|ahmedabad|chennai|kolkata|jaipur|surat|lucknow|indore|noida|gurgaon|gurugram|maharashtra|gujarat|karnataka|telangana|tamil nadu|kerala|rajasthan|madhya pradesh|uttar pradesh|west bengal|haryana|chhattisgarh|andhra pradesh"),
          ("AE", r"uae|emirates|dubai|abu dhabi|sharjah"), ("GB", r"\buk\b|united kingdom|england|london|manchester|scotland"),
          ("US", r"\busa?\b|united states|new york|california|texas|florida|chicago"))
 FREE_TLDS = {"io", "co", "ai", "me", "tv"}   # ccTLDs used worldwide by ordinary businesses
