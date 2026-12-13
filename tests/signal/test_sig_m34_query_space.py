@@ -42,3 +42,23 @@ def test_multi_city_listing_portal_and_media_house_are_intermediaries():
                        ("Nanded City | New Launch | Homes in Pune", "nandedcitypune.com"),
                        ("Social media and blog | ABC Architects", "abcarchitects.in")):
         assert ident.intermediary(title, "", dom, title, "") == "", title
+
+# ---------- 4. B2C: YouTube containers per search ----------
+def test_youtube_reads_deeper_search_ranks_at_the_same_search_cost(monkeypatch):
+    """B5 (Nagpur + Maharashtra, 24L): 323 YouTube comments in the whole run, both buyers already saved by B3 / B4. A search costs 100 units
+    whatever maxResults is; 8 results per search left containers unread. Every container a search returns is now read (15 per search)."""
+    from signal_platform.connectors.b2c_public_intent import profile, youtube
+    prof = profile.build({"target_keywords": ["plot in Nagpur", "flat in Nagpur"], "target_locations": ["Nagpur", "Maharashtra"],
+                          "client_offering": "Residential plots and flats (Rs 24 lakh)", "target_buyer_segments": ["Home buyers with Rs 24L budget"]})
+    calls = {"search": 0, "comments": set()}
+    def get(s, path, **p):
+        if path == "search":
+            calls["search"] += 1; base = calls["search"] * 100
+            return 200, {"items": [{"id": {"videoId": f"v{base + i}"}, "snippet": {"title": f"Nagpur plot for sale tour {i}", "channelId": "c",
+                                                                               "description": "Nagpur plots"}} for i in range(p["maxResults"])]}
+        if path == "videos": return 200, {"items": [{"id": i, "statistics": {"commentCount": "3"}} for i in p["id"].split(",")]}
+        calls["comments"].add(p["videoId"]); return 200, {"items": []}
+    monkeypatch.setattr(youtube, "key", lambda: "k")
+    monkeypatch.setattr(youtube, "_get", get)
+    youtube.collect(None, prof, 0, lambda: True)
+    assert calls["search"] == 3 and len(calls["comments"]) == 45            # old: 8 per search -> 24 containers for the same 300 units
