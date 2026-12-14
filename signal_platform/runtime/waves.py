@@ -48,7 +48,8 @@ def remember(cp, name, seen):
     cp["cursor_state"].setdefault("seen", {})[name] = sorted(seen)[-SEEN_CAP:] if not isinstance(seen, list) else seen[-SEEN_CAP:]
 
 def set_pending(cp, name, cands):
-    keep = [{k: str(c.get(k) or "")[:300] for k in ("root", "city", "link")} for c in (cands or []) if isinstance(c, dict) and c.get("root")]
+    keep = [{k: str(c.get(k) or "")[:300] for k in ("root", "city", "link", "src", "phone") if k in ("root", "city", "link") or c.get(k)}
+            for c in (cands or []) if isinstance(c, dict) and c.get("root")]           # F15: source + OSM phone survive the carry
     cp["cursor_state"].setdefault("pending", {})[name] = keep[:PENDING_CAP]
 
 def pending_for(cp, name):
