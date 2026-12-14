@@ -1,0 +1,56 @@
+name: signal-osm-seed
+# The Signal F16: free B2B discovery from the static OpenStreetMap file of western India (Geofabrik), never the Overpass API.
+# Keeps construction / architect / interior businesses near Maharashtra cities with their own website and hands them to the Signal API as
+# seed_sites of one B2B campaign (runner token -> short JWT); Render reads them with the same crawler and gates as every other site.
+# stdout is numeric counters only (tools/signal/osm_seed.py): no names, sites, phones, emails or tokens; no artifacts, no caches.
+on:
+  workflow_dispatch:
+    inputs:
+      post:
+        description: "Hand the businesses to Signal and run the campaign (false = count only)"
+        required: true
+        default: "false"
+        type: choice
+        options: ["false", "true"]
+      max_seeds:
+        description: "Most businesses to hand over (1-1500)"
+        required: true
+        default: "600"
+permissions:
+  contents: read
+concurrency:
+  group: signal-osm-seed
+  cancel-in-progress: false
+jobs:
+  seed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: osmium
+        run: |
+          sudo apt-get -qq update > /dev/null
+          sudo apt-get -qq install -y osmium-tool > /dev/null
+          echo "osmium_ready=1"
+      - name: OpenStreetMap file
+        run: |
+          if curl -fsSL --retry 3 -o /tmp/region.osm.pbf https://download.geofabrik.de/asia/india/western-zone-latest.osm.pbf; then
+            echo "western_zone=1"
+          else
+            curl -fsSL --retry 3 -o /tmp/region.osm.pbf https://download.geofabrik.de/asia/india-latest.osm.pbf
+            echo "western_zone=0"
+          fi
+          echo "pbf_mb=$(( $(stat -c%s /tmp/region.osm.pbf) / 1048576 ))"
+      - name: Filter and hand over
+        env:
+          SIGNAL_RUNNER_TOKEN: ${{ secrets.SIGNAL_RUNNER_TOKEN }}
+          POST: ${{ inputs.post }}
+          MAX_SEEDS: ${{ inputs.max_seeds }}
+        run: |
+          if [ "$POST" = "true" ]; then
+            python3 tools/signal/osm_seed.py --pbf /tmp/region.osm.pbf --max "$MAX_SEEDS" --post
+          else
+            python3 tools/signal/osm_seed.py --pbf /tmp/region.osm.pbf --max "$MAX_SEEDS"
+          fi

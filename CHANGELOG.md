@@ -129,3 +129,4 @@ APPROVED-BY-FAIZ: 2026-11-26 PR4 protected files ok
 - 2026-12-14 Signal Slice F13: OSM city-by-city with a real wait and no early stop; tile / kitchen showrooms; contact reader follows the site's own contact link (docs/signal/STATE.md).
 - 2026-12-14 Signal Slice F14: per-site B2B contact audit (gate, exact rule, source; no contact values) (docs/signal/STATE.md).
 - 2026-12-14 Signal Slice F15: free B2B search reads only real results that name the niche; carried sites keep source and OSM phone (docs/signal/STATE.md).
+- 2026-12-14 Signal Slice F16: static OSM file seeds via a manual GitHub job and campaign seed_sites (docs/signal/STATE.md).
