@@ -37,27 +37,33 @@ def trigger(text):
     snip = " ".join(text[max(0, m.start() - 70): m.end() + 90].split())
     return (20, 25, 30)[len(hits) - 1], t, snip, len(hits)
 
-def judge(icp, cc, cand, got, why=None):
+def judge(icp, cc, cand, got, why=None, rules=None):
     """Returns {type, snippet, score, segment, phone, email, seg_pts, tr_pts} for an outreach-ready buyer, else None. When `why` (a list)
-    is given, a rejection appends its drop reason (runtime/progress.DROPS key)."""
-    def no(reason):
+    is given, a rejection appends its drop reason (runtime/progress.DROPS key); `rules` (a list) gets the exact rule inside that gate (F14 audit)."""
+    rules = getattr(why, "rules", rules)            # a Why list from b2b_discovery carries its own rule list
+    def no(reason, rule=""):
         if why is not None: why.append(reason)
+        if rules is not None: rules.append(rule or reason)
     d = web.domain(got.get("website") or cand["root"])
     phone = got.get("phone") or web.e164(cand.get("phone") or "")
     text = " ".join((got.get("title", ""), got.get("text", ""), got.get("body", ""), cand.get("snippet", ""), cand.get("addr", ""), d))
     name = got.get("name") or re.split(r"\s[|\-–:]\s", got.get("title", ""))[0]
     email = got["email"] if filt.mailbox_ok(got.get("email", ""), d) else ""
-    if not (email or phone): return no("no_contact")
-    if filt.is_directory(text, d, name): return no("directory_domain")
-    if filt.is_seller(icp, d, name, text): return no("competitor")
+    if not (email or phone):
+        e = got.get("email") or ""
+        return no("no_contact", ("role_mailbox" if filt.ROLE_BAD.match(e) else "email_not_own_domain") + "_no_phone" if e else "no_email_no_phone")
+    if filt.is_directory(text, d, name): return no("directory_domain", "directory_words")
+    if filt.is_seller(icp, d, name, text): return no("competitor", "seller_of_the_offering")
     own = (got.get("title", ""), name, d, got.get("text", ""), got.get("body", ""))
-    if ident.intermediary(*own): return no("broker_spam")
-    if niche.off_industry(icp, f"{got.get('title', '')} {name}", ident.zones(*own)[1], d): return no("off_industry")   # not the campaign's niche
-    if not ident.fit(icp, *own): return no("low_score")            # the segment must describe the company itself
-    if not geo.proof(cc, d, text, phone): return no("off_geo")
+    if (kind := ident.intermediary(*own)): return no("broker_spam", kind)
+    if niche.off_industry(icp, f"{got.get('title', '')} {name}", ident.zones(*own)[1], d):   # not the campaign's niche
+        alien = niche.foreign(icp, f"{got.get('title', '')} {name}", d)
+        return no("off_industry", "no_niche_words" if not niche.matches(icp, ident.zones(*own)[1]) else f"foreign_{alien.split()[0]}")
+    if not ident.fit(icp, *own): return no("low_score", "segment_not_in_identity")   # the segment must describe the company itself
+    if not geo.proof(cc, d, text, phone): return no("off_geo", "no_country_proof")
     seg_pts, seg = segment_fit(icp, text)
     tr_pts, typ, snip, _ = trigger(text)
-    if not (seg_pts and tr_pts): return no("low_score")
+    if not (seg_pts and tr_pts): return no("low_score", "no_segment" if not seg_pts else "no_buying_trigger")
     score = seg_pts + tr_pts + 20 + (20 if email else 12)
     return {"type": typ, "snippet": snip, "score": score, "segment": seg, "phone": phone, "email": email, "icp": icp, "text": text,
-            "seg_pts": seg_pts, "tr_pts": tr_pts, "niche": [w for w in niche.core_terms(icp) if niche.hits([w], ident.zones(*own)[1])][:6]} if score >= THRESHOLD else no("low_score")
+            "seg_pts": seg_pts, "tr_pts": tr_pts, "niche": [w for w in niche.core_terms(icp) if niche.hits([w], ident.zones(*own)[1])][:6]} if score >= THRESHOLD else no("low_score", f"score_below_{THRESHOLD}")
