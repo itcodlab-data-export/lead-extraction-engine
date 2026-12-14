@@ -131,3 +131,4 @@ APPROVED-BY-FAIZ: 2026-11-26 PR4 protected files ok
 - 2026-12-14 Signal Slice F15: free B2B search reads only real results that name the niche; carried sites keep source and OSM phone (docs/signal/STATE.md).
 - 2026-12-14 Signal Slice F16: static OSM file seeds via a manual GitHub job and campaign seed_sites (docs/signal/STATE.md).
 - 2026-12-14 Signal Slice F16b: resumable OSM file download + Maharashtra mirror (docs/signal/STATE.md).
+- 2026-12-14 Signal Slice F16c: wider free OSM file seeds (docs/signal/STATE.md).

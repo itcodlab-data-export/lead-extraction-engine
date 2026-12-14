@@ -118,3 +118,4 @@ Faiz: (1) add the approval line (see blocker 1) at the bottom of CHANGELOG.md on
 - 2026-12-14 Signal Slice F15: b2b_search result entries only + niche fit; waves.set_pending keeps src / phone. No migration.
 - 2026-12-14 Signal Slice F16: signal_osm_seed.yml + tools/signal/osm_seed.py + b2b_seeds; discovery reads seeds first, same gates. No migration.
 - 2026-12-14 Signal Slice F16b: signal_osm_seed.yml download resumes; Maharashtra mirror fallback.
+- 2026-12-14 Signal Slice F16c: OSM seed job reads supply/trade tags, business names and business email domains.
