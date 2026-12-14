@@ -112,3 +112,4 @@ Faiz: (1) add the approval line (see blocker 1) at the bottom of CHANGELOG.md on
 - 2026-12-13 Signal Slice F9: bulk worker HMAC-key preflight; B2B state / city proof from first-party text; B2C unknown-site article guard (docs/signal/STATE.md).
 - 2026-12-14 Signal Slice F10: region gazetteer (state -> main cities), B2B query places 24, B2B state proof via main cities, wave continues on fresh candidates (docs/signal/STATE.md).
 - 2026-12-14 Signal Slice F11: B2B query index full place x segment x template cycle, Tavily takes the next unused queries, portal / media identity patterns (docs/signal/STATE.md).
+- 2026-12-14 Signal Slice F12: free search-engine path uses the full rotating query space; OSM architect / interior tags, corporate offices only when asked. No migration.

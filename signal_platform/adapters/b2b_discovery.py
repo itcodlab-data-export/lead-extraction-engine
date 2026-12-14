@@ -4,7 +4,7 @@ enriched on its own website and kept only if b2b_intent.judge passes (buyer segm
 sources; nothing is invented. Pure orchestration: HTTP lives in b2b_http, parsing in b2b_osm / b2b_web."""
 import collections, logging, re, time
 from concurrent.futures import ThreadPoolExecutor
-from signal_platform.adapters import b2b_outreach as outreach, b2b_geo as geo, b2b_http as http, b2b_intent as intent, b2b_news as news, b2b_osm as osm, b2b_search as search, b2b_serper as serper, b2b_tavily as tavily, b2b_web as web, lead_quality as lq
+from signal_platform.adapters import b2b_outreach as outreach, b2b_geo as geo, b2b_http as http, b2b_intent as intent, b2b_news as news, b2b_osm as osm, b2b_queries as bq, b2b_search as search, b2b_serper as serper, b2b_tavily as tavily, b2b_web as web, lead_quality as lq
 
 NAME = "b2b_business_discovery"
 log = logging.getLogger("signal.b2b")
@@ -17,9 +17,17 @@ def _queries(icp):
     terms = parts[:8] or list(icp.get("target_keywords") or [])[:4]
     return [(f"{t} {c} {SUFFIX[(i + j) % 3]}".strip(), c) for i, t in enumerate(terms) for j, c in enumerate(cities)][:32]
 
-def _engines(icp, s, cc, ok, workers):
+ENGINE_QUERIES = 32
+
+def _engine_queries(icp, rnd=0, limit=ENGINE_QUERIES):
+    """Each burst: the next `limit` unused search queries of the full F11 query space (every place, segment and template).
+    Regression (F12): the free path asked the same 32 queries (4 places x 3 suffixes) in every burst and only met sites already read."""
+    pool = [(q, city) for kind, q, city, _seg in bq.build(icp, cap=10_000) if kind in ("search", "places")]
+    return [pool[(rnd * limit + j) % len(pool)] for j in range(min(limit, len(pool)))] if pool else _queries(icp)
+
+def _engines(icp, s, cc, ok, workers, rnd=0):
     """Fallback without SERPER_API_KEY: geo-locked public search engines (results still pass the full intent gate)."""
-    qs, out, seen = _queries(icp), [], set()
+    qs, out, seen = _engine_queries(icp, rnd), [], set()
     with ThreadPoolExecutor(workers) as ex:
         for i in range(0, len(qs), workers):
             if not ok(): break
@@ -124,7 +132,7 @@ def fetch(icp, deadline, s=None, workers=14, sink=None, rnd=0, skip=()):
         if not paid and use("serper") and ok():                       # Serper spent / absent: Tavily free tier, capped per burst
             paid = tavily.candidates(icp, s, cc, ok, rnd); via = "tavily" if paid else ""
         if sink: sink.stats["provider"] = via or ("direct_free_feeds" if use("ddg") else "+".join(sorted(allow)))
-        cands = paid or (_engines(icp, s, cc, ok, workers) if use("ddg") else [])
+        cands = paid or (_engines(icp, s, cc, ok, workers, rnd) if use("ddg") else [])
         count(cands)
         log.warning("b2b candidates=%d provider=%s", len(cands), via or "direct_free_feeds")
         sigs += _judge(icp, cc, cands, s, ok, seen, cap - len(sigs), workers, sink, left)

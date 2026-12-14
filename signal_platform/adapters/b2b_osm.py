@@ -20,7 +20,10 @@ CATEGORIES = (  # (trigger words in segment/keyword text, label, OSM tag filters
     (("corporate", "hr ", "office", "company", "companies"), "corporate office", (("office", "company"),)),
     (("play zone", "playzone", "amusement", "kids", "indoor play"), "kids play zone",
      (("leisure", "indoor_play"), ("leisure", "amusement_arcade"), ("leisure", "playground"))),
+    (("architect",), "architect", (("office", "architect"),)),
+    (("interior",), "interior design studio", (("shop", "interior_decoration"), ("craft", "interior_work"))),
 )
+CORPORATE, ASKS_CORPORATE = CATEGORIES[5], (" corporate", " hr ", " human resource")
 OSM_TIMEOUT = 6                      # fast failover: a mirror that does not answer in 6 s is skipped
 SAFE_CITY = re.compile(r"^[A-Za-z][A-Za-z .\-]{1,38}$")
 COUNTRIES = {"india", "in", "ncr", "pan india"}
@@ -28,7 +31,9 @@ COUNTRIES = {"india", "in", "ncr", "pan india"}
 def categories(icp):
     text = " " + " ".join((icp.get("target_buyer_segments") or []) + (icp.get("target_keywords") or [])).lower().replace("/", " ") + " "
     hit = [c for c in CATEGORIES if any(w in text for w in c[0])]
-    return hit or [CATEGORIES[5]]
+    if CORPORATE in hit and len(hit) > 1 and not any(w in text for w in ASKS_CORPORATE):   # F12: "construction company" is not an office brief
+        hit.remove(CORPORATE)
+    return hit or [CORPORATE]
 
 def cities(icp, cap=10):
     """The brief's places (as written), then the main cities of a state it names, or the country's metros when it names only the country:
