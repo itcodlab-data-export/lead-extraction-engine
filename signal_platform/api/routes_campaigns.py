@@ -6,6 +6,7 @@ from signal_platform.db import session, credits, state_machine as sm, idempotenc
 from signal_platform.runtime import campaign_planner
 from signal_platform.packs import registry as packs
 from signal_platform.connectors.b2c_public_intent import containers
+from signal_platform.adapters import b2b_seeds
 
 router = APIRouter(prefix="/v1/campaigns")
 COLS = """id, name, state, fencing_token, campaign_mode, country_code, state_slug, city_slug, max_signal_age_days, exclusivity_days,
@@ -56,7 +57,8 @@ def create(body: schemas.CampaignCreate, p=Depends(deps.ADMINS), c=Depends(deps.
                "mode": MODE[body.campaign_mode], "max_waves": body.max_waves, "competitors": body.competitors,
                **({"industry_pack": body.industry_pack, "sub_niche": body.sub_niche} if body.industry_pack else {}),
                **({"container_urls": containers.clean_urls(body.container_urls)} if body.container_urls else {}),
-               **({"container_rows": containers.clean_rows([r.model_dump() for r in body.container_rows])} if body.container_rows else {})}
+               **({"container_rows": containers.clean_rows([r.model_dump() for r in body.container_rows])} if body.container_rows else {}),
+               **({"seed_sites": b2b_seeds.clean([r.model_dump() for r in body.seed_sites])} if body.seed_sites else {})}
         cid = t.execute("""INSERT INTO campaigns (tenant_id, name, industry_id, campaign_mode, country_code, state_slug, city_slug,
                            max_signal_age_days, exclusivity_days, allow_resignal, recipe, client_id, icp)
                            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s::jsonb) RETURNING id""",

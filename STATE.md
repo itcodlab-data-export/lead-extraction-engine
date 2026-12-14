@@ -116,3 +116,4 @@ Faiz: (1) add the approval line (see blocker 1) at the bottom of CHANGELOG.md on
 - 2026-12-14 Signal Slice F13: OSM never queries a whole state, waits past the server budget, survives silent places; contact reader follows same-site contact / about links. No migration.
 - 2026-12-14 Signal Slice F14: b2b_intent.judge reports the rule inside each gate; one zero-contact-value audit line per read site. No migration.
 - 2026-12-14 Signal Slice F15: b2b_search result entries only + niche fit; waves.set_pending keeps src / phone. No migration.
+- 2026-12-14 Signal Slice F16: signal_osm_seed.yml + tools/signal/osm_seed.py + b2b_seeds; discovery reads seeds first, same gates. No migration.

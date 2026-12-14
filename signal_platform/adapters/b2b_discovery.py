@@ -4,7 +4,7 @@ enriched on its own website and kept only if b2b_intent.judge passes (buyer segm
 sources; nothing is invented. Pure orchestration: HTTP lives in b2b_http, parsing in b2b_osm / b2b_web."""
 import collections, logging, re, time
 from concurrent.futures import ThreadPoolExecutor
-from signal_platform.adapters import b2b_outreach as outreach, b2b_geo as geo, b2b_http as http, b2b_intent as intent, b2b_news as news, b2b_niche as niche, b2b_osm as osm, b2b_queries as bq, b2b_search as search, b2b_serper as serper, b2b_tavily as tavily, b2b_web as web, lead_quality as lq
+from signal_platform.adapters import b2b_outreach as outreach, b2b_geo as geo, b2b_http as http, b2b_intent as intent, b2b_news as news, b2b_niche as niche, b2b_osm as osm, b2b_queries as bq, b2b_search as search, b2b_seeds as seeds, b2b_serper as serper, b2b_tavily as tavily, b2b_web as web, lead_quality as lq
 
 NAME = "b2b_business_discovery"
 log = logging.getLogger("signal.b2b")
@@ -140,6 +140,10 @@ def fetch(icp, deadline, s=None, workers=14, sink=None, rnd=0, skip=()):
             known.update(fresh); sink.stats["candidates"] += len(fresh); sink.stats["fresh"] = sink.stats.get("fresh", 0) + len(fresh)
         if carry:
             sigs += _judge(icp, cc, carry, s, ok, seen, cap, workers, sink, left)
+        own = seeds.candidates(icp, set(seen) | {web.domain(c["root"]) for c in carry})   # F16: sites handed over with the campaign, same gates
+        if own and ok() and len(sigs) < cap:
+            count(own)
+            sigs += _judge(icp, cc, own, s, ok, seen, cap - len(sigs), workers, sink, left)
         if not ok() or len(sigs) >= cap: return sigs[:cap]
         paid = serper.candidates(icp, s, cc, ok, 12, rnd) if use("serper") else []
         via = "serper" if paid else ""

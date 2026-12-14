@@ -35,6 +35,14 @@ class CampaignCreate(Strict):
     sub_niche: str | None = Field(default=None, max_length=60)
     container_urls: list[str] = Field(default_factory=list, max_length=20)
     container_rows: list["ContainerRow"] = Field(default_factory=list, max_length=200)
+    seed_sites: list["SeedSite"] = Field(default_factory=list, max_length=1500)
+
+class SeedSite(Strict):
+    """F16: one business from the static OpenStreetMap file (its own public website); read and judged like any other site."""
+    url: str = Field(min_length=10, max_length=300, pattern=r"^https?://[^\s]+$")
+    city: str = Field(default="", max_length=80)
+    phone: str = Field(default="", max_length=30)
+    category: str = Field(default="", max_length=40)
 
 class ContainerRow(Strict):
     """One buyer comment the owner copied from a PUBLIC page: where it is (url), what it says, and optionally the public name / date / parent."""
