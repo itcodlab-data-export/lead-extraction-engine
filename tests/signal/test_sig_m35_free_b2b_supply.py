@@ -17,7 +17,7 @@ MH = {"target_keywords": ["builder", "real estate developer", "architect", "inte
 
 def _asked(monkeypatch):
     asked = []
-    monkeypatch.setattr(bd.search, "search", lambda s, q, cc: (asked.append(q), [])[1])
+    monkeypatch.setattr(bd.search, "search", lambda s, q, cc, **kw: (asked.append(q), [])[1])
     return asked
 
 def test_free_engine_bursts_never_repeat_a_query(monkeypatch):

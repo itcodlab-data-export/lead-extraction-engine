@@ -47,5 +47,5 @@ def test_every_contact_site_leaves_one_audit_line_without_contact_values(monkeyp
 def test_osm_and_engine_candidates_say_where_they_came_from(monkeypatch):
     monkeypatch.setattr(bd.osm, "search", lambda icp, s, ok: [{"website": "https://acme.example.com", "city": "Pune", "phone": ""}])
     assert bd._osm(MH, None, lambda: True)[0]["src"] == "osm"
-    monkeypatch.setattr(bd.search, "search", lambda s, q, cc: ["https://beta.example.com"])
+    monkeypatch.setattr(bd.search, "search", lambda s, q, cc, **kw: ["https://beta.example.com"])
     assert bd._engines(MH, None, "IN", lambda: True, 2)[0]["src"] == "engine"

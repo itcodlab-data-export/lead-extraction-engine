@@ -23,16 +23,29 @@ def engines(q, cc):
             ("duckduckgo", f"https://html.duckduckgo.com/html/?q={e}" + (f"&kl={k}" if k else ""), "html"),
             ("mojeek", f"https://www.mojeek.com/search?q={e}", "html"))
 
-def _links(page, kind):
-    if kind == "rss": return re.findall(r"<link>\s*(https?://[^<\s]+)\s*</link>", page)[1:]   # first <link> is the feed itself
-    return [target(a.get("href") or "") for a in BeautifulSoup(page, "html.parser").select("a[href]")]
+RESULT = "li.b_algo, div.result, ul.results-standard > li"      # Bing / DuckDuckGo / Mojeek result entries (never header, footer, trending)
+TITLE = "h2 a[href], a.result__a[href], a.title[href]"
 
-def search(s, q, cc=None, limit=8):
+def _links(page, kind):
+    """(destination, result text) of the page's real search results only. A consent / home / challenge page has no result entries and gives
+    nothing (F15: taking every link on the page turned such pages into ~150 junk candidates per burst)."""
+    if kind == "rss":
+        return [(l, " ".join(re.sub(r"<[^>]+>", " ", i).split())) for i in re.findall(r"<item>(.*?)</item>", page or "", re.S)
+                for l in re.findall(r"<link>\s*(https?://[^<\s]+)\s*</link>", i)[:1]]
+    out = []
+    for box in BeautifulSoup(page or "", "html.parser").select(RESULT):
+        a = box.select_one(TITLE) or box.select_one("a[href]")
+        if a: out.append((target(a.get("href") or ""), " ".join(box.get_text(" ").split())[:600]))
+    return out
+
+def search(s, q, cc=None, limit=8, fits=None):
+    """Company homepage roots from the engines' result entries. `fits(text)`: keep a result only when its own title / snippet / link passes."""
     urls = []
     for name, url, kind in engines(q, cc):
         page = http.get_text(s, url)
-        for href in _links(page, kind):
+        for href, text in _links(page, kind):
             d = web.domain(href) if href.startswith("http") else ""
+            if fits and not fits(f"{text} {href}"): continue
             if d and not any(k in d for k in web.SKIP) and geo.domain_ok(d, cc):
                 root = f"{urlsplit(href).scheme}://{urlsplit(href).netloc}"
                 if root not in urls: urls.append(root)

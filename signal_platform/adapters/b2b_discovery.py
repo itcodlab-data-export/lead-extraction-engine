@@ -4,7 +4,7 @@ enriched on its own website and kept only if b2b_intent.judge passes (buyer segm
 sources; nothing is invented. Pure orchestration: HTTP lives in b2b_http, parsing in b2b_osm / b2b_web."""
 import collections, logging, re, time
 from concurrent.futures import ThreadPoolExecutor
-from signal_platform.adapters import b2b_outreach as outreach, b2b_geo as geo, b2b_http as http, b2b_intent as intent, b2b_news as news, b2b_osm as osm, b2b_queries as bq, b2b_search as search, b2b_serper as serper, b2b_tavily as tavily, b2b_web as web, lead_quality as lq
+from signal_platform.adapters import b2b_outreach as outreach, b2b_geo as geo, b2b_http as http, b2b_intent as intent, b2b_news as news, b2b_niche as niche, b2b_osm as osm, b2b_queries as bq, b2b_search as search, b2b_serper as serper, b2b_tavily as tavily, b2b_web as web, lead_quality as lq
 
 NAME = "b2b_business_discovery"
 log = logging.getLogger("signal.b2b")
@@ -28,18 +28,20 @@ def _engine_queries(icp, rnd=0, limit=ENGINE_QUERIES):
 def _engines(icp, s, cc, ok, workers, rnd=0):
     """Fallback without SERPER_API_KEY: geo-locked public search engines (results still pass the full intent gate)."""
     qs, out, seen = _engine_queries(icp, rnd), [], set()
+    fits = (lambda t: niche.matches(icp, t)) if niche.core_terms(icp) else None   # F15: a result must name the niche (same rule as the gate)
     with ThreadPoolExecutor(workers) as ex:
         for i in range(0, len(qs), workers):
             if not ok(): break
-            for (q, city), urls in zip(qs[i:i + workers], ex.map(lambda qc: search.search(s, qc[0], cc) if ok() else [], qs[i:i + workers])):
+            for (q, city), urls in zip(qs[i:i + workers], ex.map(lambda qc: search.search(s, qc[0], cc, fits=fits) if ok() else [], qs[i:i + workers])):
                 for r in urls:
                     if web.domain(r) not in seen: seen.add(web.domain(r)); out.append({"root": r, "city": city, "seg": "", "snippet": "", "link": r, "src": "engine"})
     return out
 
 def _osm(icp, s, ok):
-    out = []
-    for b in osm.search(icp, s, ok):
+    out, found = [], osm.search(icp, s, ok)
+    for b in found:
         if b["website"].startswith("http"): out.append({"root": b["website"].rstrip("/"), "city": b["city"], "seg": "", "snippet": "", "link": b["website"], "phone": b["phone"], "src": "osm"})
+    log.warning("b2b osm: businesses=%d with_website=%d", len(found), len(out))
     return out
 
 def _signal(name, c, got, r):
