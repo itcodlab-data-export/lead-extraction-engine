@@ -98,3 +98,4 @@ _2026-12-12 (no new SIG ID): `b2c_public_intent` connector (new package `signal_
 - 2026-12-14 (no new SIG ID): per-site B2B contact audit (gate + exact rule + source + email / phone flags, business domain only) in Render logs and `Feed.stats["audit"]` (extends SIG-18 adapters). Tests: `tests/signal/test_sig_m37_contact_audit.py`.
 - 2026-12-14 (no new SIG ID): free search takes only real result entries and keeps a result only when it names the niche; carried sites keep src / OSM phone (extends SIG-18 adapters). Tests: `tests/signal/test_sig_m38_engine_results_only.py`.
 - 2026-12-14 (no new SIG ID): campaign `seed_sites` from the static OSM file job (extends SIG-18 adapters). Tests: `tests/signal/test_sig_m39_osm_file_seeds.py`.
+- 2026-12-14 (no new SIG ID): F16b resumable OSM file download in signal_osm_seed.yml.
