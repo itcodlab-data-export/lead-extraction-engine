@@ -25,6 +25,23 @@ LISTY = re.compile(r"\b(best|top \d+|top ten|list of|directory|compare|reviews?|
                    r"dealers in|manufacturers in|builders in|developers in|wholesalers in)\b", re.I)
 log = logging.getLogger("signal.b2b")
 PATHS = ("/", "/contact", "/contact-us", "/contactus", "/enquiry", "/about", "/about-us")
+LINKED = re.compile(r"contact|about|reach|enquir|inquir|get in touch|connect", re.I)
+MAX_LINKED = 2
+
+def own_links(soup, root):
+    """F13: the homepage's own contact / about links (contact.html, /pages/reach-us ...): same site only, at most MAX_LINKED, as paths."""
+    out, dom = [], domain(root)
+    for a in soup.select("a[href]"):
+        href = (a.get("href") or "").strip()
+        if href.startswith(("mailto:", "tel:", "#", "javascript:")) or not LINKED.search(href + " " + a.get_text(" ")): continue
+        if href.startswith(("http://", "https://", "//")):
+            if domain(href) != dom: continue                      # never leaves the site
+            path = urlsplit(href).path or "/"
+        else:
+            path = "/" + urlsplit(href).path.lstrip("./")
+        if path not in PATHS and path not in out and len(path) < 120: out.append(path)
+        if len(out) >= MAX_LINKED: break
+    return out
 
 def domain(url):
     h = (urlsplit(url if "//" in url else "//" + url).hostname or "").lower()
@@ -40,12 +57,15 @@ def e164(raw):
 def contacts(s, root, max_pages=4):
     """First-party read of one site -> {email, phone, website, text}. Empty strings when nothing public is found."""
     emails, phones, text, title, dom, got, name, body = [], [], "", "", domain(root), 0, "", ""
-    for p in PATHS:
+    todo = list(PATHS)
+    while todo:
+        p = todo.pop(0)
         if got >= max_pages: break
         page = http.get_text(s, root + p)
         if not page: continue
         got += 1
         soup = BeautifulSoup(page, "html.parser")
+        if p == "/": todo[0:0] = own_links(soup, root)              # the site's own contact page first, then the guessed paths
         desc = soup.find("meta", attrs={"name": "description"})
         t = soup.title.string.strip() if soup.title and soup.title.string else ""
         title = title or t

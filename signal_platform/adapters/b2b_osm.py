@@ -22,9 +22,12 @@ CATEGORIES = (  # (trigger words in segment/keyword text, label, OSM tag filters
      (("leisure", "indoor_play"), ("leisure", "amusement_arcade"), ("leisure", "playground"))),
     (("architect",), "architect", (("office", "architect"),)),
     (("interior",), "interior design studio", (("shop", "interior_decoration"), ("craft", "interior_work"))),
+    (("interior", "tile", "kitchen", "modular"), "tile and kitchen showroom", (("shop", "tiles"), ("shop", "kitchen"))),
 )
 CORPORATE, ASKS_CORPORATE = CATEGORIES[5], (" corporate", " hr ", " human resource")
-OSM_TIMEOUT = 6                      # fast failover: a mirror that does not answer in 6 s is skipped
+# F13: the client used to wait 6 s for a query that asked the server for 25 s, so a busy mirror always lost; and the first silent place
+# ended OSM for the burst. The server now gets a shorter budget than the client wait, each place tries 2 mirrors, 3 silent places in a row stop.
+OSM_TIMEOUT, SERVER_TIMEOUT, MIRRORS_PER_CITY, DEAD_STOP = 20, 15, 2, 3
 SAFE_CITY = re.compile(r"^[A-Za-z][A-Za-z .\-]{1,38}$")
 COUNTRIES = {"india", "in", "ncr", "pan india"}
 
@@ -51,7 +54,7 @@ def cities(icp, cap=10):
 
 def query(city, cats, limit=40):
     flt = "".join(f'nwr(area.a)["{k}"="{v}"]["name"];' for c in cats for k, v in c[2])
-    return f'[out:json][timeout:25];area["name"="{city}"]["boundary"="administrative"]->.a;({flt});out tags center {limit};'
+    return f'[out:json][timeout:{SERVER_TIMEOUT}];area["name"="{city}"]["boundary"="administrative"]->.a;({flt});out tags center {limit};'
 
 def parse(data, city, label_for):
     out = []
@@ -72,10 +75,13 @@ def search(icp, s, deadline_ok=lambda: True, per_city=40):
         for c in cats:
             if any(tags.get(k) == v for k, v in c[2]): return c[1]
         return cats[0][1]
-    dead = 0
-    for city in cities(icp):
-        if not deadline_ok() or dead >= 1: break
-        for ep in ENDPOINTS:
+    from signal_platform.adapters import b2b_geo as geo
+    from signal_platform.packs import regions
+    cc, dead = geo.country(icp), 0
+    places = [c for c in cities(icp, cap=14) if not regions.is_state(cc, c) and not regions.is_country(cc, c)][:10]   # never a whole state
+    for i, city in enumerate(places):
+        if not deadline_ok() or dead >= DEAD_STOP: break
+        for ep in [ENDPOINTS[(i + k) % len(ENDPOINTS)] for k in range(MIRRORS_PER_CITY)]:
             raw = http.post_text(s, ep, data={"data": query(city, cats, per_city)}, timeout=OSM_TIMEOUT)
             try: data = json.loads(raw) if raw else None
             except ValueError: data = None
