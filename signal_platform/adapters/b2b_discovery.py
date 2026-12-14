@@ -33,13 +33,13 @@ def _engines(icp, s, cc, ok, workers, rnd=0):
             if not ok(): break
             for (q, city), urls in zip(qs[i:i + workers], ex.map(lambda qc: search.search(s, qc[0], cc) if ok() else [], qs[i:i + workers])):
                 for r in urls:
-                    if web.domain(r) not in seen: seen.add(web.domain(r)); out.append({"root": r, "city": city, "seg": "", "snippet": "", "link": r})
+                    if web.domain(r) not in seen: seen.add(web.domain(r)); out.append({"root": r, "city": city, "seg": "", "snippet": "", "link": r, "src": "engine"})
     return out
 
 def _osm(icp, s, ok):
     out = []
     for b in osm.search(icp, s, ok):
-        if b["website"].startswith("http"): out.append({"root": b["website"].rstrip("/"), "city": b["city"], "seg": "", "snippet": "", "link": b["website"], "phone": b["phone"]})
+        if b["website"].startswith("http"): out.append({"root": b["website"].rstrip("/"), "city": b["city"], "seg": "", "snippet": "", "link": b["website"], "phone": b["phone"], "src": "osm"})
     return out
 
 def _signal(name, c, got, r):
@@ -52,34 +52,45 @@ def _signal(name, c, got, r):
             "outreach": {**outreach.build(r["icp"], name, seg, r["type"], r["snippet"], r["text"], got["website"], c.get("city", "")),
                          "niche_terms": list(r.get("niche") or [])}}
 
+class Why(list):
+    """Drop reasons from b2b_intent.judge plus, in .rules, the exact rule inside each gate (F14 audit)."""
+    def __init__(self): super().__init__(); self.rules = []
+
 class Feed:
     """Thread-safe hand-off of accepted signals + live funnel counters from the discovery thread to the runner (incremental save)."""
     def __init__(self):
         import queue; self.q, self.done, self.cancel = queue.Queue(), False, False
         self.stats = {"candidates": 0, "fresh": 0, "crawled": 0, "contacts": 0, "filtered_out": 0, "accepted": 0, "stage": "Discovering Queries", "provider": "",
-                      "drops": collections.Counter()}   # drop reason -> count (runtime/progress.DROPS keys only)
+                      "drops": collections.Counter(),   # drop reason -> count (runtime/progress.DROPS keys only)
+                      "audit": collections.Counter()}   # F14: "gate:rule:src:email-phone" -> count (rule names only, zero PII)
     def put(self, sig): self.q.put(sig); self.stats["accepted"] += 1
 
 def _one(s, c, cc, icp, ok, seen, feed, left=None):
     """Crawl + judge ONE candidate; returns its signal or None. Counters (and the drop reason) update as it goes. A site is remembered in `seen`
     only once it was really read; one the burst budget cut off goes to `left` (crawled first next burst) instead of being lost."""
-    def drop(reason):
+    def drop(reason, rule=""):
         if feed: feed.stats["filtered_out"] += 1; feed.stats["drops"][reason] += 1
+        audit(reason, rule or reason)
+    def audit(gate, rule):           # F14: which rule stopped which kind of site; business domain + rule names only, never a contact value
+        has = f"{int(bool(got and got.get('email')))}{int(bool(got and (got.get('phone') or c.get('phone'))))}"
+        if feed: feed.stats["audit"][f"{gate}:{rule}:{c.get('src') or 'web'}:{has}"] += 1
+        log.warning("b2b audit domain=%s src=%s gate=%s rule=%s email=%s phone=%s", web.domain(c["root"]), c.get("src") or "web", gate, rule, has[0], has[1])
     got = web.contacts(s, c["root"]) if ok() else None
     if not got or (not got.get("pages", 1) and not ok()):         # budget reached / cancelled before or during the read: not a drop, not seen
         if left is not None: left.append(c)
         return None
     seen.add(web.domain(c["root"]))
     if feed: feed.stats["crawled"] += 1
-    if not got.get("pages", 1): return drop("crawl_timeout")       # no page of the site answered (timeout, error, breaker open)
-    if not (got["email"] or got["phone"] or c.get("phone")): return drop("invalid_mx" if got.get("mx_dropped") else "no_contact")
+    if not got.get("pages", 1): return drop("crawl_timeout", "pre_no_page")       # no page of the site answered (timeout, error, breaker open)
+    if not (got["email"] or got["phone"] or c.get("phone")): return drop(*(("invalid_mx", "pre_bad_mx") if got.get("mx_dropped") else ("no_contact", "pre_none_found")))
     if feed: feed.stats["contacts"] += 1
     name = (got["name"] or re.split(r"\s[|\-–:]\s", got["title"])[0]).strip()
-    if not name or web.LISTY.search(got["title"]): return drop("directory_domain")
-    why = []
+    if not name or web.LISTY.search(got["title"]): return drop("directory_domain", "no_name" if not name else "listy_title")
+    why = Why()
     r = intent.judge(icp, cc, c, got, why)
     q = lq.b2b(r.get("seg_pts", 0), r.get("tr_pts", 0), r["email"], r["phone"], got.get("website")) if r else None
-    if not q: return drop(why[0] if why else "low_score")
+    if not q: return drop(*((why[0], why.rules[0] if why.rules else why[0]) if why else ("low_score", "tier_below_60")))
+    audit("accepted", "ok")
     return {**_signal(name, c, got, r), "quality": q}
 
 def _judge(icp, cc, cands, s, ok, seen, cap, workers, feed=None, left=None):
@@ -103,6 +114,7 @@ def _judge(icp, cc, cands, s, ok, seen, cap, workers, feed=None, left=None):
                     if feed: feed.put(sig)                        # saved by the runner right now, not at the end
     if feed: st["contact"] = feed.stats["contacts"]
     log.warning("b2b web: sites_found=%d with_contact=%d kept=%d", st["roots"], st["contact"], len(out))
+    if feed and feed.stats["audit"]: log.warning("b2b audit summary %s", dict(feed.stats["audit"].most_common(40)))
     return out
 
 def fetch(icp, deadline, s=None, workers=14, sink=None, rnd=0, skip=()):
