@@ -125,3 +125,4 @@ APPROVED-BY-FAIZ: 2026-11-26 PR4 protected files ok
 - 2026-12-13 Signal Slice F9: bulk worker skips campaigns cleanly when the contact-hashing keys are missing; B2B leads in state-level campaigns are no longer all rejected as off-area; B2C rejects property-site articles found by web search. No migration.
 - 2026-12-14 Signal Slice F10: state-wide campaigns search the state's main cities, a site in Pune counts as Maharashtra, and a round that found new supply no longer ends the wave early. No migration.
 - 2026-12-14 Signal Slice F11: business searches cover every segment in every city without repeats; listing portals and media houses rejected. No migration.
+- 2026-12-14 Signal Slice F12: free B2B search rounds no longer repeat the same queries; OSM finds architects and interior studios (docs/signal/STATE.md).
