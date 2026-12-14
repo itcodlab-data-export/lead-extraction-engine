@@ -6,16 +6,34 @@ to the Signal API as `seed_sites` of a normal B2B campaign (runner token -> shor
 niche gate, QA patterns and encryption as any other site. The public log gets numbers only: never a name, site, phone, email or token.
 
     python3 tools/signal/osm_seed.py --pbf western-zone.osm.pbf --max 600 [--post]      (env SIGNAL_RUNNER_TOKEN when --post)"""
-import argparse, json, math, os, subprocess, sys, time, urllib.error, urllib.request
+import argparse, json, math, os, re, subprocess, sys, time, urllib.error, urllib.request
 from urllib.parse import urlsplit
 
 API = "https://signal-v23-api.onrender.com"
 TAGS = {("office", "architect"): "architect", ("office", "construction_company"): "construction_company", ("craft", "builder"): "builder",
         ("craft", "interior_work"): "interior", ("craft", "interior_designer"): "interior", ("shop", "interior_decoration"): "interior",
-        ("shop", "tiles"): "tiles_kitchen", ("shop", "kitchen"): "tiles_kitchen", ("office", "estate_agent"): "estate_agent"}
-RANK = ("architect", "construction_company", "builder", "interior", "tiles_kitchen", "estate_agent")   # brokers last: the gate drops most
-FILTER = ["nwr/office=architect,construction_company,estate_agent", "nwr/craft=builder,interior_work,interior_designer",
-          "nwr/shop=interior_decoration,tiles,kitchen"]
+        ("shop", "tiles"): "tiles_kitchen", ("shop", "kitchen"): "tiles_kitchen", ("office", "estate_agent"): "estate_agent",
+        # F16c: building-supply shops and construction trades (the first probe found only 18 sites from the tags above)
+        ("office", "engineer"): "construction_company", ("craft", "carpenter"): "interior", ("craft", "tiler"): "builder",
+        ("craft", "stonemason"): "builder", ("craft", "glaziery"): "builder", ("craft", "window_construction"): "builder",
+        ("craft", "metal_construction"): "builder", ("craft", "plasterer"): "builder", ("craft", "roofer"): "builder",
+        ("shop", "hardware"): "supplier", ("shop", "doityourself"): "supplier", ("shop", "trade"): "supplier",
+        ("shop", "building_materials"): "supplier", ("shop", "bathroom_furnishing"): "supplier", ("shop", "flooring"): "supplier",
+        ("shop", "doors"): "supplier", ("shop", "windows"): "supplier", ("shop", "paint"): "supplier", ("shop", "glaziery"): "supplier"}
+RANK = ("architect", "construction_company", "builder", "interior", "tiles_kitchen", "supplier", "estate_agent")   # brokers last
+# A business-type place (any office, craft or industrial site, or a trade shop) also counts when its OWN name says what it does.
+# Consumer shops and amenities never count by name ("Builders Bakery" stays out).
+BY_NAME = (("construction_company", r"builders?|developers?|constructions?|infra(?:structure|projects?)?|contractors?|engineers?"),
+           ("architect", r"architects?|architecture"), ("interior", r"interiors?|interior designers?|modular kitchens?|furnishers?"),
+           ("supplier", r"tiles|ceramics?|plywood|laminates?|granite|marble|sanitary(?:ware)?|cement|tmt|steel|ready ?mix|hardware|glass|aluminium"),
+           ("estate_agent", r"realty|realtors?|estates?|properties"))
+BY_NAME_RE = [(c, re.compile(rf"\b(?:{pat})\b", re.I)) for c, pat in BY_NAME]
+NAMEABLE = (("office", None), ("craft", None), ("industrial", None), ("shop", ("trade", "wholesale", "hardware")))
+FREE_MAIL = ("gmail.", "googlemail.", "yahoo.", "ymail.", "rediffmail.", "rediff.", "hotmail.", "outlook.", "live.", "msn.", "icloud.",
+             "me.com", "aol.", "protonmail.", "proton.me", "zoho.", "zohomail.", "mail.com", "gmx.", "yandex.", "inbox.")
+FILTER = ["nwr/office", "nwr/craft", "nwr/industrial",
+          "nwr/shop=interior_decoration,tiles,kitchen,hardware,doityourself,trade,wholesale,building_materials,bathroom_furnishing,"
+          "flooring,doors,windows,paint,glaziery"]
 NOT_OWN_SITE = ("facebook.", "instagram.", "linkedin.", "twitter.", "x.com", "youtube.", "youtu.be", "google.", "goo.gl", "wa.me", "whatsapp.",
                 "justdial.", "indiamart.", "sulekha.", "wikipedia.", "bit.ly", "linktr.ee", "business.site", "99acres.", "magicbricks.", "housing.com")
 CITIES = {"Mumbai": (72.878, 19.076), "Thane": (72.978, 19.218), "Navi Mumbai": (73.030, 19.033), "Kalyan": (73.136, 19.244),
@@ -39,12 +57,29 @@ BRIEF = {"connectors": ["b2b_business_discovery"], "credits": 200, "campaign_mod
          "sub_niche": "industry_b2b_suppliers"}
 LIVE = ("CREATED", "VALIDATING", "RESERVED", "QUEUED", "RUNNING", "")
 
-def category(tags):
+def _tag_category(tags):
     return next((c for (k, v), c in TAGS.items() if tags.get(k) == v), None)
+
+def _name_category(tags):
+    if not any(tags.get(k) and (vals is None or tags.get(k) in vals) for k, vals in NAMEABLE): return None
+    name = str(tags.get("name") or "")
+    return next((c for c, rx in BY_NAME_RE if rx.search(name)), None)
+
+def category(tags):
+    return _tag_category(tags) or _name_category(tags)
+
+def email_site(tags):
+    """The business's own site behind its email domain; never a free mail provider."""
+    raw = str(tags.get("email") or tags.get("contact:email") or "").split(";")[0].strip().lower()
+    m = re.fullmatch(r"[^@\s]+@([a-z0-9-]+(?:\.[a-z0-9-]+)+)", raw)
+    if not m: return ""
+    host = m.group(1)
+    if any(host.startswith(f) or ("." + f) in host for f in FREE_MAIL) or any(k in host for k in NOT_OWN_SITE): return ""
+    return f"https://{host}"
 
 def site(tags):
     raw = str(tags.get("website") or tags.get("contact:website") or tags.get("url") or "").split(";")[0].strip()
-    if not raw: return ""
+    if not raw: return email_site(tags)
     u = urlsplit(raw if "://" in raw else "https://" + raw)
     host = u.netloc.lower()
     if u.scheme not in ("http", "https") or "." not in host or any(k in host for k in NOT_OWN_SITE): return ""
@@ -68,7 +103,7 @@ def _point(geom):
 
 def seeds(lines, cap):
     """GeoJSON-seq features -> (seed rows ranked by category, numeric counters)."""
-    n = dict.fromkeys(("pois_scanned", "in_niche", "with_website", "in_maharashtra", "candidates_filtered"), 0)
+    n = dict.fromkeys(("pois_scanned", "in_niche", "by_name", "with_website", "from_email", "in_maharashtra", "candidates_filtered"), 0)
     found, have = [], set()
     for line in lines:
         n["pois_scanned"] += 1
@@ -80,9 +115,11 @@ def seeds(lines, cap):
         cat = category(tags)
         if not cat or not tags.get("name"): continue
         n["in_niche"] += 1
+        n["by_name"] += _tag_category(tags) is None
         url = site(tags)
         if not url: continue
         n["with_website"] += 1
+        n["from_email"] += not (tags.get("website") or tags.get("contact:website") or tags.get("url"))
         place = city(*xy) if xy else ""
         if not place: continue
         n["in_maharashtra"] += 1

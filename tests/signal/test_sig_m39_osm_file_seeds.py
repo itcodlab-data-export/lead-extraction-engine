@@ -61,7 +61,8 @@ def test_seeds_dedupe_by_site_rank_by_category_and_cap():
     out, n = osm_seed.seeds(lines, cap=10)
     assert [s["url"] for s in out] == ["https://ace-arch.example.com", "https://propdeals.example.com"]   # architect before estate agent
     assert out[0]["city"] == "Pune" and out[0]["category"] == "architect"
-    assert n == {"pois_scanned": 7, "in_niche": 5, "with_website": 4, "in_maharashtra": 3, "candidates_filtered": 2}
+    assert n == {"pois_scanned": 7, "in_niche": 5, "by_name": 0, "with_website": 4, "from_email": 0, "in_maharashtra": 3,
+                 "candidates_filtered": 2}
     assert len(osm_seed.seeds(lines, cap=1)[0]) == 1
 
 def test_public_log_lines_are_numbers_only():
