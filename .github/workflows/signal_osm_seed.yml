@@ -35,13 +35,21 @@ jobs:
           sudo apt-get -qq install -y osmium-tool > /dev/null
           echo "osmium_ready=1"
       - name: OpenStreetMap file
+        # The first try was cut after 6 minutes (TLS EOF): resume the same file instead of starting over, then a Maharashtra-only mirror.
         run: |
-          if curl -fsSL --retry 3 -o /tmp/region.osm.pbf https://download.geofabrik.de/asia/india/western-zone-latest.osm.pbf; then
-            echo "western_zone=1"
-          else
-            curl -fsSL --retry 3 -o /tmp/region.osm.pbf https://download.geofabrik.de/asia/india-latest.osm.pbf
-            echo "western_zone=0"
+          got=0
+          for i in 1 2 3 4 5 6; do
+            if curl -fsSL -C - --retry 5 --retry-all-errors --retry-delay 15 --speed-limit 20000 --speed-time 60 \
+                 -o /tmp/region.osm.pbf https://download.geofabrik.de/asia/india/western-zone-latest.osm.pbf; then got=1; break; fi
+            echo "geofabrik_attempt=$i"; sleep 20
+          done
+          if [ "$got" = 0 ]; then
+            rm -f /tmp/region.osm.pbf
+            curl -fsSL -C - --retry 5 --retry-all-errors --retry-delay 15 \
+              -o /tmp/region.osm.pbf https://download.openstreetmap.fr/extracts/asia/india/maharashtra-latest.osm.pbf
+            echo "maharashtra_mirror=1"
           fi
+          echo "western_zone=$got"
           echo "pbf_mb=$(( $(stat -c%s /tmp/region.osm.pbf) / 1048576 ))"
       - name: Filter and hand over
         env:
