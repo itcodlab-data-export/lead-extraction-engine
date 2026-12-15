@@ -75,11 +75,19 @@ def test_won_shield_and_abuse_cap(db):
     assert shield(p2) == "SHIELD_CAP"
     with pytest.raises(psycopg.errors.CheckViolation): shield(p2, 30)
 
+def _next_client_company(db, tid, cid):
+    """012: one B2B root domain is one lead per client company, so each decision maker is filed for its own client company here."""
+    with db.app() as c, session.tenant_tx(c, tid) as t:
+        co = t.execute("INSERT INTO client_companies (tenant_id, name) VALUES (%s, %s) RETURNING id", (tid, uuid.uuid4().hex[:8])).fetchone()["id"]
+        t.execute("UPDATE campaigns SET client_company_id = %s WHERE id = %s", (co, cid))
+
 def test_b2b_company_lock_five_decision_makers(db):
     t1, _, c1, k1, h1 = setup(db, "saas_b2b"); t2, _, c2, k2, h2 = setup(db, "saas_b2b")
     dom = f"corp-{uuid.uuid4().hex[:6]}.example.com"
     people = [K.cand(company_domain=dom, email=f"dm{i}-{uuid.uuid4().hex[:4]}@{dom}") for i in range(5)]
-    assert [acc(db, t1, c1, k1, h1, p)["status"] for p in people] == ["ACCEPTED"] * 5
+    got = []
+    for p in people: _next_client_company(db, t1, c1); got.append(acc(db, t1, c1, k1, h1, p)["status"])
+    assert got == ["ACCEPTED"] * 5
     assert K.count(db, t1, "SELECT count(*) AS n FROM contacts c JOIN companies co ON co.id = c.company_id WHERE co.root_domain = %s", dom) == 5
     r = acc(db, t2, c2, k2, h2, K.cand(company_domain=dom, email=f"new@{dom}")); assert r["reason"] == "COMPANY_LOCKED"
 
@@ -94,15 +102,18 @@ def test_blocklist_geo_origin_rejections_cost_zero(db):
     assert K.balance(db, tid)["balance"] == 50 and K.admin_count(db, "SELECT count(*) FROM industry_lead_locks WHERE locked_by_tenant_id = %s", tid) == 0
 
 def test_resignal_old_blocked_forever_fresh_after_day_31(db):
+    """012 tightened this: inside one client company a lead is never delivered again (no day-31 re-signal); the old fingerprint and
+    a fresh one are both blocked, before and after 31 days, at 0 credits."""
     tid, ind, cid, tok, hold = setup(db, "finance")
     p = K.cand()
     assert acc(db, tid, cid, tok, hold, p)["status"] == "ACCEPTED"
-    assert acc(db, tid, cid, tok, hold, dict(p))["reason"] == "DUPLICATE_SIGNAL"
+    assert acc(db, tid, cid, tok, hold, dict(p))["reason"] == "COMPANY_DUPLICATE"
     fresh = dict(p, signal_fingerprint="fp-new", signal_occurred_at=K.NOW())
-    assert acc(db, tid, cid, tok, hold, fresh)["reason"] == "RESIGNAL_TOO_SOON"
+    assert acc(db, tid, cid, tok, hold, fresh)["reason"] == "COMPANY_DUPLICATE"
     with db.admin() as a: a.execute("UPDATE campaign_deliveries SET delivered_at = now() - interval '31 days', signal_occurred_at = now() - interval '32 days' WHERE tenant_id = %s", (tid,))
-    assert acc(db, tid, cid, tok, hold, fresh)["status"] == "ACCEPTED"
-    assert acc(db, tid, cid, tok, hold, dict(p))["reason"] == "DUPLICATE_SIGNAL"       # the old fingerprint stays blocked
+    assert acc(db, tid, cid, tok, hold, fresh)["reason"] == "COMPANY_DUPLICATE"
+    assert acc(db, tid, cid, tok, hold, dict(p))["reason"] == "COMPANY_DUPLICATE"       # the old fingerprint stays blocked
+    assert K.balance(db, tid)["balance"] == 49
 
 def test_mid_tx_failure_rolls_back_lock_credit_delivery(db, monkeypatch):
     tid, ind, cid, tok, hold = setup(db, "education")

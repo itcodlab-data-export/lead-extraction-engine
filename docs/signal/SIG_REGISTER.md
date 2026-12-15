@@ -101,3 +101,4 @@ _2026-12-12 (no new SIG ID): `b2c_public_intent` connector (new package `signal_
 - 2026-12-14 (no new SIG ID): F16b resumable OSM file download in signal_osm_seed.yml.
 - 2026-12-14 (no new SIG ID): F16c wider OSM file seeds (supply/trade tags, business-type name match, site from business email domain). Tests: `tests/signal/test_sig_m40_osm_wider_seeds.py`.
 - 2026-12-15 (no new SIG ID): F17 per-campaign query offset, YouTube corridor x both assets / 3-year window / deeper comment pages, worker_pool=github routing. Tests: `tests/signal/test_sig_m41_volume_rotation.py`.
+- 2026-12-15 (no new SIG ID): Hardcore Slice 1 client companies + per-company dedup locks (extends SIG-35..39 settlement). Tests: `tests/signal/test_sig_m42_company_dedup.py`.
