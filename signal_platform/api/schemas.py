@@ -28,6 +28,7 @@ class CampaignCreate(Strict):
     client_offering: str | None = Field(default=None, max_length=500)
     client_company_id: str | None = Field(default=None, min_length=36, max_length=36)   # 012: the company this campaign works for
     target_leads: int | None = Field(default=None, ge=10, le=1000)                     # 012: net-new verified leads goal (default 100)
+    goal_loop: bool | None = None          # Slice 2: keep running wave cycles until target_leads; default on when target_leads is given
     target_buyer_segments: list[str] = Field(default_factory=list, max_length=20)
     target_keywords: list[str] = Field(default_factory=list, max_length=30)
     target_locations: list[str] = Field(default_factory=list, max_length=30)

@@ -1,7 +1,8 @@
 name: signal-osm-seed
 # The Signal F16: free B2B discovery from the static OpenStreetMap file of western India (Geofabrik), never the Overpass API.
 # Keeps construction / architect / interior businesses near Maharashtra cities with their own website and hands them to the Signal API as
-# seed_sites of one B2B campaign (runner token -> short JWT); Render reads them with the same crawler and gates as every other site.
+# seed_sites of one goal-loop B2B campaign (runner token -> short JWT; Slice 2: target_leads 100, optional client company); Render reads
+# them with the same crawler and gates as every other site and keeps running wave cycles until the goal is met.
 # stdout is numeric counters only (tools/signal/osm_seed.py): no names, sites, phones, emails or tokens; no artifacts, no caches.
 on:
   workflow_dispatch:
@@ -16,6 +17,10 @@ on:
         description: "Most businesses to hand over (1-1500)"
         required: true
         default: "600"
+      company_id:
+        description: "Client company id the campaign works for (optional; empty = General)"
+        required: false
+        default: ""
 permissions:
   contents: read
 concurrency:
@@ -56,6 +61,7 @@ jobs:
           SIGNAL_RUNNER_TOKEN: ${{ secrets.SIGNAL_RUNNER_TOKEN }}
           POST: ${{ inputs.post }}
           MAX_SEEDS: ${{ inputs.max_seeds }}
+          COMPANY_ID: ${{ inputs.company_id }}
         run: |
           if [ "$POST" = "true" ]; then
             python3 tools/signal/osm_seed.py --pbf /tmp/region.osm.pbf --max "$MAX_SEEDS" --post

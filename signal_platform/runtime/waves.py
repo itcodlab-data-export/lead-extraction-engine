@@ -50,8 +50,17 @@ def stop_reason(accepted, target, deadline_hit):
     if accepted >= target: return "target_reached"
     return "budget_cap" if deadline_hit else "supply_exhausted"
 
-def fresh(total_waves, campaign_id=None):
-    return {"current_wave": 1, "total_waves": total_waves, "cursor_state": {"connector": 0, "burst": 0, "seen": {}, "offset": offset(campaign_id)},
+CYCLE_SPAN = len(NAMES) * 6                       # query rounds one full cycle can use (4 waves x up to 6 bursts)
+
+def fresh(total_waves, campaign_id=None, cycle=0, prev=None):
+    """New checkpoint. Slice 2 goal loop: cycle N of the same campaign starts N x CYCLE_SPAN rounds further into the query space, and keeps
+    the earlier cycles' seen / pending cursors (`prev`), so a new cycle asks new queries and never re-reads sites it already judged."""
+    cs = {"connector": 0, "burst": 0, "seen": {}, "offset": (offset(campaign_id) + int(cycle or 0) * CYCLE_SPAN) % (OFFSET_SPAN * 8)}
+    old = (prev or {}).get("cursor_state") or {}
+    if int(cycle or 0) > 0:
+        cs["seen"] = dict(old.get("seen") or {})
+        if old.get("pending"): cs["pending"] = dict(old["pending"])
+    return {"current_wave": 1, "total_waves": total_waves, "cursor_state": cs,
             "provider_state": {}, "accepted_count": 0, "drop_reasons": {}, "stop_reason": None}
 
 def remember(cp, name, seen):

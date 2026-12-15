@@ -5,7 +5,7 @@ accepted lead) -> checkpoint -> FINALIZING -> terminal state + unused credits re
 is rejected at 0 credits. A requeued campaign resumes from its checkpoint (same wave, same cursor)."""
 import os, queue, re, threading, time
 from signal_platform.db import session, state_machine as sm, credits, journal, settle
-from signal_platform.runtime import leases, icp, reaper, progress, search_status, waves, campaign_planner, qa_learning as ql, qa_auditor_worker
+from signal_platform.runtime import leases, icp, reaper, progress, search_status, waves, campaign_planner, qa_learning as ql, qa_auditor_worker, goal_loop
 from signal_platform.security import source_registry as reg
 from signal_platform.packs import registry as packs, regions
 from signal_platform.adapters import legacy_sources as ls, b2b_discovery, provider_pool as kp, search_quota as quota
@@ -120,6 +120,8 @@ def _finish(conn, tid, cid, tok, hold, accepted, target, any_ok, drops=None, cp=
     with session.tenant_tx(conn, tid, "SYSTEM") as c:
         tok = sm.transition(c, cid, tok, "RUNNING", "FINALIZING")
         sm.transition(c, cid, tok, "FINALIZING", end)
+        c.execute("UPDATE campaigns SET lifecycle_state = %s, next_resume_at = NULL, waves_completed = waves_completed + 1 WHERE id = %s",
+                  ("COMPLETED_GOAL_MET" if end == "SUCCEEDED" else "EXHAUSTED_NEEDS_BROADER_SCOPE", cid))
         back = credits.release_unused_hold(c, tid, hold, settled=True)
         w = {"waves_used": cp["current_wave"], "total_waves": cp["total_waves"], "stop_reason": cp["stop_reason"],
              "providers": {k: v.get("accepted", 0) for k, v in cp["provider_state"].items()}} if cp else {}
@@ -148,7 +150,8 @@ def run_campaign(conn, tid, cid, token, worker_id="w1", redis=None):
     if not leases.acquire(conn, tid, cid, worker_id, "FAST", token): return None
     try:
         with session.tenant_tx(conn, tid, "SYSTEM") as c:
-            row = c.execute("SELECT recipe, icp, state_slug, city_slug FROM campaigns WHERE id = %s AND fencing_token = %s AND state = 'QUEUED'", (cid, token)).fetchone()
+            row = c.execute("""SELECT recipe, icp, state_slug, city_slug, campaign_mode, goal_loop, target_leads, waves_completed, idle_waves
+                               FROM campaigns WHERE id = %s AND fencing_token = %s AND state = 'QUEUED'""", (cid, token)).fetchone()
             hold = c.execute("SELECT id, reserved_amount FROM credit_holds WHERE campaign_id = %s AND status = 'ACTIVE' ORDER BY hold_version DESC LIMIT 1", (cid,)).fetchone()
             if row is None: return None
             if not pool_ok(row["icp"]): return None                     # F17: a GitHub-pool campaign waits for a bulk worker shard
@@ -161,12 +164,14 @@ def run_campaign(conn, tid, cid, token, worker_id="w1", redis=None):
         i = packs.apply(row["icp"] or {})                       # industry pack defaults (keywords / segments / country) before matching
         names = (row["recipe"] or {}).get("connectors", [])
         need, match = set(i.get("required_contact_fields") or []), icp.build(i)
-        tgt = min(int(i.get("target_lead_count") or hold["reserved_amount"]), hold["reserved_amount"])
+        loop = bool(row.get("goal_loop"))                       # Slice 2: keep cycling until net-new leads reach target_leads
+        tgt = min(int((row.get("target_leads") if loop else None) or i.get("target_lead_count") or hold["reserved_amount"]), hold["reserved_amount"])
         ctx = {"tid": tid, "cid": cid, "tok": token, "hold": hold["id"], "accepted": 0, "deadline": time.time() + waves.run_seconds(tgt, MAX_SEC), "target": tgt,
                "geo": {"state_slug": row["state_slug"], "city_slug": row["city_slug"]}, "locs": list(i.get("target_locations") or [])}
         plan = campaign_planner.plan(i, i.get("mode"), [n for n in names if n in ls.ICP_CONNECTORS], i.get("max_waves"), ctx["target"])
-        if not cp or cp.get("stop_reason"): cp = waves.fresh(plan["total_waves"], cid)
+        if not cp or cp.get("stop_reason"): cp = waves.fresh(plan["total_waves"], cid, int(row.get("waves_completed") or 0) if loop else 0, cp)
         ctx["accepted"] = max(int(cp["accepted_count"]), _accepted_so_far(conn, tid, cid))   # resume: earlier waves' leads count
+        start = ctx["accepted"]                                  # this cycle's net-new = ctx["accepted"] - start
         any_ok, trk = False, progress.Tracker(redis, tid, cid, ctx["target"])
         for k, v in (cp.get("drop_reasons") or {}).items(): trk.drop(k, v)
         trk.s["wave"] = {"current": cp["current_wave"], "total": cp["total_waves"], "name": waves.NAMES[cp["current_wave"] - 1]}
@@ -239,12 +244,18 @@ def run_campaign(conn, tid, cid, token, worker_id="w1", redis=None):
         cp["stop_reason"] = waves.stop_reason(ctx["accepted"], ctx["target"], time.time() > ctx["deadline"])
         trk.s["stop_reason"] = cp["stop_reason"]
         _checkpoint(conn, tid, cid, cp, redis)
-        end = _finish(conn, tid, cid, token, ctx["hold"], ctx["accepted"], ctx["target"], any_ok, trk.drops(), cp)
+        if loop and ctx["accepted"] < ctx["target"]:             # goal not met: park for the next cycle instead of ending short
+            life, at, idle = goal_loop.decide(ctx["accepted"] - start, cp["stop_reason"], row.get("idle_waves") or 0,
+                                              goal_loop.quota_blocked(row.get("campaign_mode")), cid)
+            end = goal_loop.park(conn, tid, cid, token, life, at, idle, ctx["accepted"] - start, ctx["accepted"], ctx["target"])
+            trk.s["lifecycle"] = life; trk.update("Waiting for next wave", f"{ctx['accepted']} of {ctx['target']} leads saved", "PAUSED", force=True)
+        else:
+            end = _finish(conn, tid, cid, token, ctx["hold"], ctx["accepted"], ctx["target"], any_ok, trk.drops(), cp)
         try:
             qa_auditor_worker.audit(conn, tid, limit=max(200, ctx["accepted"]), redis=redis, campaign=cid)   # S3: audit this run's leads
         except Exception:
             pass                                                                   # QA never changes the run's outcome
-        trk.finish(end != "FAILED")
+        if end != "PAUSED": trk.finish(end != "FAILED")
         return end
     except sm.StaleFencing:
         return None                      # campaign moved on (cancelled / requeued): the new owner continues
