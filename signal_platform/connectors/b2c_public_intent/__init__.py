@@ -8,6 +8,7 @@ from signal_platform.adapters import b2b_http as http
 from signal_platform.adapters import provider_waterfall as pw, search_quota as quota
 from signal_platform.connectors.b2c_public_intent import classify, containers, dates, engines, extra_search, news, platforms, profile, queries, reddit, serper, signal, youtube
 from signal_platform.connectors.b2c_public_intent.profile import NAME
+from signal_platform.connectors.b2c_buyer import miners
 
 log = logging.getLogger("signal.b2c")
 HARD = ("portal", "video", "uploader", "seller", "offgeo", "stale")   # rejected before the buyer-intent / score check
@@ -58,6 +59,8 @@ def _collect(s, prof, cc, rnd, ok, workers, sink, allow=()):
     if ok() and use("reddit"):
         code, got = reddit.comments_status(s, posts, ok)
         if code is not None: wf.record("reddit_comments", code, len(got)); posts += _via(got, "reddit_comments")
+    for name, (code, got) in (miners.collect(s, prof, rnd, posts, ok, use).items() if ok() else ()):    # deeper Reddit pages + forum replies
+        if code is not None: wf.record(name, code, len(got)); posts += _via(got, name)
     if ok() and (use("reddit") or use("youtube")) and youtube.key():                # community wave; official API only
         code, got = youtube.collect(s, prof, rnd, ok); wf.record("youtube", code or 0, len(got)); posts += _via(got, "youtube")
     if sink:

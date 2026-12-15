@@ -5,6 +5,7 @@ Comments (kind == "comment") are judged on the comment text, with the parent pos
 import datetime as dt, re
 from urllib.parse import urlsplit
 from signal_platform.adapters import b2b_geo as geo, lead_quality as lq
+from signal_platform.connectors.b2c_buyer import hindi, intent, payload
 from signal_platform.connectors.b2c_public_intent import dates, lexicon as lx, outreach as ou, platforms, score as sc
 
 def _other_city(prof, t):
@@ -23,8 +24,10 @@ def _comment(prof, post, now, url):
     raw = ou.clean(post.get("snippet"))
     body, parent = ou.redact(raw), ou.redact(ou.clean(post.get("parent_context") or post.get("title")))
     if post.get("uploader") or post.get("pinned"): return "uploader", None
-    t, pt = body.lower(), parent.lower()
+    t, pt = hindi.gloss(body).lower(), hindi.gloss(parent).lower()              # Devanagari Hindi -> the Hinglish words below
     if not t or lx.GENERIC_COMMENT.search(t): return "generic", None
+    veto = intent.veto(raw, host=platforms.host(url), prof=prof)                 # spam / broker / portal (b2c_buyer.signals)
+    if veto: return veto, None
     date = post.get("date")
     age = dates.age_days(date, now) if date else 400.0
     if age > lx.MAX_AGE_DAYS: return "stale", None
@@ -51,6 +54,7 @@ def _comment(prof, post, now, url):
             "buyer_quote": quote, "parent_context": parent[:140], "post_kind": "comment", "public_contact_in_post": _contact(raw),
             **ou.build(prof, t, why, budget, places, asset), "occurred_at": date or now - dt.timedelta(days=age),
             "canon": platforms.canon(url), "title": (parent or body)[:140], "quality": lq.b2c(fit, fresh, stg)}
+    lead.update(payload.fields(post, lead, intent.qualify(raw, post.get("parent_context") or post.get("title") or "", prof=prof)))
     return "ok", lead
 
 def judge(prof, post, now=None):
@@ -60,7 +64,8 @@ def judge(prof, post, now=None):
     if platforms.video_page(url): return "video", None
     if post.get("kind") == "comment": return _comment(prof, post, now, url)
     title, snip = ou.redact(ou.clean(post.get("title"))), ou.redact(ou.clean(post.get("snippet")))
-    t = f"{title}. {snip}".lower()
+    t = hindi.gloss(f"{title}. {snip}").lower()
+    if intent.veto(f"{title}. {snip}", host=host, prof=prof, comment=False): return "seller", None
     date, cap = post.get("date"), post.get("cap_days")
     age = dates.age_days(date, now) if date else (cap * 0.6 if cap else 400.0)
     if age > lx.MAX_AGE_DAYS: return "stale", None
@@ -90,4 +95,5 @@ def judge(prof, post, now=None):
             **ou.build(prof, t, why, budget, places, asset), "occurred_at": date or now - dt.timedelta(days=age),
             "canon": platforms.canon(url), "title": title[:140], "quality": lq.b2c(fit, fresh, stg),
             "buyer_quote": (snip or title)[:QUOTE], "parent_context": "", "post_kind": "post", "public_contact_in_post": None}
+    lead.update(payload.fields(post, lead, intent.qualify(f"{title}. {snip}", prof=prof)))
     return "ok", lead

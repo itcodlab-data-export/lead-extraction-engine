@@ -49,3 +49,4 @@ Erasure (`retention.erase_contact_pii`) and consent records are built now.
 - adapters/b2b_serper.py, b2b_queries.py, b2b_intent.py added (2026-12-11): Serper intent discovery + 4-pillar quality gate.
 - adapters/b2b_filter.py added (2026-12-11): directory, competitor and role-mailbox filters.
 - adapters/b2b_outreach.py, runtime/progress.py, api/routes_runs.py added (2026-12-11): outreach intelligence + Redis live run progress.
+- connectors/b2c_buyer/ added (2026-12-15, Slice 2 part one): high-intent B2C buyer engine used by b2c_public_intent through a narrow interface. hindi.py (Devanagari -> Hinglish gloss), signals.py + intent.py (buyer signals, hard rejects, 0-100 intent score, qualification reasons), payload.py (rich lead payload), yt_threads.py (YouTube replies, &lc= permalinks), reddit_tree.py (nested Reddit replies, deeper search pages), forum_threads.py (Discourse / JSON-LD QAPage / XenForo replies), miners.py (runs the extra sources per burst).

@@ -9,6 +9,7 @@ questions in the comments; no city or channel list is hard-coded."""
 import datetime as dt, json
 from urllib.parse import urlencode
 from signal_platform.adapters import b2b_http as http, provider_pool as kp
+from signal_platform.connectors.b2c_buyer import yt_threads
 from signal_platform.connectors.b2c_public_intent import dates, outreach as ou, platforms, profile, score as sc
 
 API = "https://www.googleapis.com/youtube/v3/"
@@ -41,7 +42,7 @@ def _ctx(v):
     return f"{v['title']} | {v['desc']}"[:300] if v.get("desc") else v["title"]
 
 def parse_comments(data, video):
-    """commentThreads.list JSON -> comment posts. Only top-level comments; replies are skipped (their parent is another comment)."""
+    """commentThreads.list JSON -> comment posts: top-level comments, then the replies carried inline (b2c_buyer.yt_threads, &lc= per reply)."""
     out = []
     for it in (data or {}).get("items") or []:
         top = (((it or {}).get("snippet") or {}).get("topLevelComment") or {})
@@ -52,7 +53,7 @@ def parse_comments(data, video):
                     "snippet": ou.clean(sn.get("textOriginal") or sn.get("textDisplay"))[:600], "date": dates.parse(sn.get("publishedAt")),
                     "cap_days": None, "handle": ou.clean(sn.get("authorDisplayName"))[:80] or None,
                     "uploader": bool(author) and author == video["channel"], "pinned": False, "via": "youtube"})
-    return out
+    return out + yt_threads.replies(data, video, _ctx(video))
 
 def _amounts(prof):
     """Budget words for search: the campaign's own amount and the round 5-lakh steps around it (24 -> 24, 20, 25)."""
@@ -91,8 +92,7 @@ def _stats(s, vids):
 ORDERS = ("relevance", "viewCount", "date")    # viewCount finds the busy containers, where most buyer questions are asked
 BUSY = 50                                      # a container with this many comments or more is mined deeper
 VIDEOS = 15                                    # results per search: a search costs 100 units whatever maxResults is, so deeper ranks are free containers
-WINDOW_DAYS = 1095                             # F17: container videos up to 3 years old (was 1): an older busy plot tour still gets new buyer
-                                               # questions, and every comment keeps its own freshness gate
+WINDOW_DAYS = 1095                             # F17: container videos up to 3 years old (was 1); each comment keeps its own freshness gate
 PAGES, BUSY_EXTRA = 3, 5                       # F17: comment pages per container (1 unit each, was 2) and extra pages for a busy one (was 3)
 
 def discover_containers(s, prof, rnd, ok, videos=VIDEOS, searches=3):
@@ -124,9 +124,9 @@ def collect(s, prof, rnd, ok, videos=VIDEOS, pages=PAGES, searches=3):
         tok = None
         for _ in range(pages + (BUSY_EXTRA if (v.get("comments") or 0) >= BUSY else 0)):
             if not ok(): break
-            c, d = _get(s, "commentThreads", part="snippet", videoId=v["id"], maxResults=100, order="time", textFormat="plainText", **({"pageToken": tok} if tok else {}))
+            c, d = _get(s, "commentThreads", part="snippet,replies", videoId=v["id"], maxResults=100, order="time", textFormat="plainText", **({"pageToken": tok} if tok else {}))
             if c != 200: break
-            out += parse_comments(d, v); tok = d.get("nextPageToken")
+            out += parse_comments(d, v) + yt_threads.more(s, _get, d, v, ok, _ctx(v)); tok = d.get("nextPageToken")
             if not tok: break
     return 200, out
 
@@ -142,8 +142,8 @@ def video_comments(s, vid, ok, pages=4):
     out, tok = [], None
     for _ in range(pages):
         if not ok(): break
-        c, d = _get(s, "commentThreads", part="snippet", videoId=vid, maxResults=100, order="time", textFormat="plainText", **({"pageToken": tok} if tok else {}))
+        c, d = _get(s, "commentThreads", part="snippet,replies", videoId=vid, maxResults=100, order="time", textFormat="plainText", **({"pageToken": tok} if tok else {}))
         if c != 200: break
-        out += parse_comments(d, v); tok = d.get("nextPageToken")
+        out += parse_comments(d, v) + yt_threads.more(s, _get, d, v, ok, _ctx(v)); tok = d.get("nextPageToken")
         if not tok: break
     return 200, out
