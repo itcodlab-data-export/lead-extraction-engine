@@ -32,16 +32,26 @@ def total(max_waves):
     """Waves this campaign may use: 1..4, default 4."""
     return _clamp(max_waves, 1, len(NAMES), len(NAMES)) if max_waves not in (None, "") else len(NAMES)
 
-def rnd(wave_idx, burst):
-    """Discovery window for a burst: every (wave, burst) pair asks fresh queries; later waves start further out."""
-    return wave_idx * BURSTS + burst
+OFFSET_SPAN = 997
+
+def offset(campaign_id):
+    """F17: where this campaign starts in the query space. Every run started at round 0, so each new campaign with the same brief asked the
+    same first queries, met the same videos / sites and saved mostly duplicates (B7: 17 buyers judged ok, 12 already saved). A stable
+    per-campaign start spreads runs over the whole space; a resumed run keeps its own start (cursor_state.offset in the checkpoint)."""
+    import hashlib, os
+    if os.environ.get("SIGNAL_QUERY_OFFSET") == "0": return 0       # tests that pin absolute rounds
+    return int(hashlib.sha256(str(campaign_id or "").encode()).hexdigest()[:8], 16) % OFFSET_SPAN if campaign_id else 0
+
+def rnd(wave_idx, burst, start=0):
+    """Discovery window for a burst: every (wave, burst) pair asks fresh queries; later waves start further out; `start` = campaign offset."""
+    return int(start or 0) + wave_idx * BURSTS + burst
 
 def stop_reason(accepted, target, deadline_hit):
     if accepted >= target: return "target_reached"
     return "budget_cap" if deadline_hit else "supply_exhausted"
 
-def fresh(total_waves):
-    return {"current_wave": 1, "total_waves": total_waves, "cursor_state": {"connector": 0, "burst": 0, "seen": {}},
+def fresh(total_waves, campaign_id=None):
+    return {"current_wave": 1, "total_waves": total_waves, "cursor_state": {"connector": 0, "burst": 0, "seen": {}, "offset": offset(campaign_id)},
             "provider_state": {}, "accepted_count": 0, "drop_reasons": {}, "stop_reason": None}
 
 def remember(cp, name, seen):

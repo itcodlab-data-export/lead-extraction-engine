@@ -25,6 +25,12 @@ else:
         h.teardown()
 
     @pytest.fixture(autouse=True)
+    def _pinned_query_rounds(monkeypatch):
+        """F17: campaigns start at a per-campaign query offset; tests that pin absolute rounds run with offset 0 (test_sig_m41 covers it on)."""
+        monkeypatch.setenv("SIGNAL_QUERY_OFFSET", "0")
+        monkeypatch.delenv("SIGNAL_WORKER_POOL", raising=False)
+
+    @pytest.fixture(autouse=True)
     def _fresh_circuit_breaker():
         """The per-host circuit breaker is process-wide state: each test starts with every host closed."""
         from signal_platform.adapters import b2b_http, provider_pool
