@@ -1,13 +1,14 @@
 """A kept buyer post -> the Signal item the runner saves. The only identifier is the public thread URL (profile_url); there is no email, no phone and
 no private data. The public handle (if the post shows one) lives only inside the lead's outreach JSON in the tenant's database, and so does
 public_contact_in_post: a phone / email the buyer published in the SAME comment that asks to be contacted (never looked up, never logged)."""
+from signal_platform.connectors.b2c_buyer import payload
 from signal_platform.connectors.b2c_public_intent import platforms
 from signal_platform.connectors.b2c_public_intent.profile import NAME
 
 COUNTRY = {"IN": "INDIA", "US": "US"}
 KEYS = ("platform", "public_handle", "post_date", "freshness_badge", "date_confidence", "score", "tier", "signal_reason_type", "pain_or_achievement",
         "matched_terms", "evidence_snippet", "source_url", "outreach_hook", "buyer_quote", "parent_context", "post_kind", "public_contact_in_post",
-        "discovery", "sub_niche")
+        "discovery", "sub_niche") + payload.KEYS                     # b2c_buyer rich payload (handle, permalink, quote, detected_*, reasons)
 
 def _icp_phrase(icp):
     """One of the campaign's own keyword/segment phrases, verbatim, so the runner's generic ICP-relevance filter recognises this

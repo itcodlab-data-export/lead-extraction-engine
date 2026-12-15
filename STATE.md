@@ -121,3 +121,4 @@ Faiz: (1) add the approval line (see blocker 1) at the bottom of CHANGELOG.md on
 - 2026-12-14 Signal Slice F16c: OSM seed job reads supply/trade tags, business names and business email domains.
 - 2026-12-15 Signal Slice F17: per-campaign query offset, deeper YouTube buyer discovery, GitHub-only worker pool.
 - 2026-12-15 Signal Hardcore Slice 1: migration 012 client_companies, campaign goal/lifecycle columns, company_lead_dedup_locks; /v1/companies.
+- 2026-12-15 Signal Slice 2 part one: high-intent B2C buyer engine (Hindi / Hinglish / English classifier, rich payload, YouTube replies, Reddit reply tree, forum replies) (docs/signal/STATE.md).

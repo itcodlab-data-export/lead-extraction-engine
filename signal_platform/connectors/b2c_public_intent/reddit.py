@@ -4,6 +4,7 @@ import datetime as dt, json
 import xml.etree.ElementTree as ET
 from urllib.parse import quote
 from signal_platform.adapters import b2b_http as http
+from signal_platform.connectors.b2c_buyer import reddit_tree
 from signal_platform.connectors.b2c_public_intent import dates, guard, outreach as ou, profile
 
 RSS = "https://www.reddit.com/r/{sub}/search.rss?q={q}&restrict_sr=on&sort=new&t=year"
@@ -83,8 +84,8 @@ def comments_status(s, posts, ok, limit=4):
     for p in [p for p in posts if "/comments/" in p.get("url", "") and "reddit.com" in p.get("url", "") and p.get("kind") != "comment"][:limit]:
         if not ok() or refused >= GIVE_UP: break
         base = p["url"].split("?")[0].rstrip("/")
-        last, txt = http.request_status(s, "GET", base + ".json?limit=40&sort=new&raw_json=1", headers={"User-Agent": UA, "Accept": "application/json"}, timeout=6)
-        if last == 200: out += parse_comments(txt, p.get("title", ""))
+        last, txt = http.request_status(s, "GET", base + ".json?limit=100&sort=new&raw_json=1", headers={"User-Agent": UA, "Accept": "application/json"}, timeout=6)
+        if last == 200: out += reddit_tree.parse(txt, p.get("title", ""))      # every comment, replies included (b2c_buyer.reddit_tree)
         answered |= last == 200
         refused = refused + 1 if last in BLOCKED else 0
     return (200 if answered else last), out
