@@ -10,9 +10,10 @@ SELECT = """SELECT ct.id, ct.full_name, ct.role_title, ct.email_norm AS email, c
                    ct.reaction_tag, ct.rating_stars, ct.not_my_buyer, ct.origin_class, ct.country_code, ct.contacted_at, ct.engaged_at,
                    ct.created_at, ct.industry_id, ct.outreach, co.name AS company, co.root_domain AS domain, cl.name AS client,
                    ct.email_verification_status, ct.icp_fit_score, ct.intent_freshness_score, ct.contactability_score, ct.lead_score,
-                   ct.lead_tier, ct.last_seen_at, ct.qa_status, ct.qa_reason, ct.qa_checked_at, cd.campaign_mode AS mode
+                   ct.lead_tier, ct.last_seen_at, ct.qa_status, ct.qa_reason, ct.qa_checked_at, cd.campaign_mode AS mode,
+                   cd.client_company_id
             FROM contacts ct LEFT JOIN companies co ON co.id = ct.company_id
-            LEFT JOIN LATERAL (SELECT cam.client_id, cam.id AS campaign_id, cam.campaign_mode FROM campaign_deliveries cd
+            LEFT JOIN LATERAL (SELECT cam.client_id, cam.id AS campaign_id, cam.campaign_mode, cd.client_company_id FROM campaign_deliveries cd
                                 JOIN campaigns cam ON cam.id = cd.campaign_id
                                 WHERE cd.contact_id = ct.id ORDER BY cd.delivered_at DESC LIMIT 1) cd ON true
             LEFT JOIN clients cl ON cl.id = cd.client_id WHERE NOT ct.is_erased"""
@@ -23,15 +24,19 @@ class Filters:
     def __init__(self, stage: str | None = None, client: str | None = None, q: str | None = Query(default=None, max_length=100),
                  mode: str | None = Query(default=None, pattern="^(B2B|B2C)$"), tier: str | None = Query(default=None, pattern="^(HOT|WARM)$"),
                  mx_verified: bool = False, campaign: str | None = Query(default=None, pattern="^[0-9a-fA-F-]{36}$"),
-                 qa: str | None = Query(default=None, pattern="^(passed|review|scrap|unchecked|not_scrap)$")):
+                 qa: str | None = Query(default=None, pattern="^(passed|review|scrap|unchecked|not_scrap)$"),
+                 company: str | None = Query(default=None, pattern="^[0-9a-fA-F-]{36}$")):
         self.stage, self.client, self.q, self.mode, self.tier, self.mx_verified = stage, client, q, mode, tier, mx_verified
-        self.campaign, self.qa = campaign, qa
+        self.campaign, self.qa, self.company = campaign, qa, company
 
     def sql(self):
         where, args = "", []
         if self.stage: where += " AND ct.crm_stage = %s"; args.append(self.stage)
         if self.client: where += " AND cd.client_id::text = %s"; args.append(self.client)
         if self.campaign: where += " AND cd.campaign_id::text = %s"; args.append(self.campaign.lower())
+        if self.company:                                   # 012: every lead this client company received, in any campaign
+            where += " AND EXISTS (SELECT 1 FROM campaign_deliveries d2 WHERE d2.contact_id = ct.id AND d2.client_company_id::text = %s)"
+            args.append(self.company.lower())
         if self.mode: where += " AND cd.campaign_mode = %s"; args.append(self.mode)
         if self.tier: where += " AND ct.lead_tier = %s"; args.append(self.tier)
         if self.mx_verified: where += " AND ct.email_verification_status = 'mx_verified'"

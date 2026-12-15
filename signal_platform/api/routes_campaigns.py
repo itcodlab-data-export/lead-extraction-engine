@@ -1,6 +1,6 @@
 """Campaigns: create (pre-flight + reserve + queue), list, get, pause/resume/cancel (SIG-05, SIG-22)."""
 import json
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from signal_platform.api import deps, schemas, preflight
 from signal_platform.db import session, credits, state_machine as sm, idempotency, journal
 from signal_platform.runtime import campaign_planner
@@ -10,7 +10,8 @@ from signal_platform.adapters import b2b_seeds
 
 router = APIRouter(prefix="/v1/campaigns")
 COLS = """id, name, state, fencing_token, campaign_mode, country_code, state_slug, city_slug, max_signal_age_days, exclusivity_days,
-          recipe, client_id, icp, created_at, updated_at"""
+          recipe, client_id, icp, created_at, updated_at, client_company_id, target_leads, lifecycle_state, next_resume_at,
+          waves_completed, company_duplicates_blocked"""
 
 def _resolve_client(t, tenant_id, body):
     """Existing client_id wins; otherwise an inline client_name creates-or-reuses one by (tenant, name). Returns id or None."""
@@ -24,6 +25,20 @@ def _resolve_client(t, tenant_id, body):
         return t.execute("INSERT INTO clients (tenant_id, name, offering) VALUES (%s, %s, %s) RETURNING id",
                          (tenant_id, body.client_name, body.client_offering)).fetchone()["id"]
     return None
+
+def _resolve_company(t, body):
+    """012: an explicit client_company_id must be an active company of this tenant; otherwise the DB trigger files the campaign
+    under its 007 client's company or the tenant's "General" company."""
+    if not body.client_company_id: return None
+    row = t.execute("SELECT id FROM client_companies WHERE id::text = %s AND status = 'active'", (body.client_company_id.lower(),)).fetchone()
+    if not row: raise HTTPException(422, {"preflight": ["unknown or archived client_company_id"]})
+    return row["id"]
+
+def _target(body):
+    """Net-new verified leads goal: explicit target_leads, else the ICP count clamped to 10..1000, else 100."""
+    if body.target_leads: return body.target_leads
+    if body.target_lead_count: return max(10, min(1000, body.target_lead_count))
+    return 100
 
 def _counts(t, cid):
     r = t.execute("""SELECT count(*) FILTER (WHERE status = 'ACCEPTED') AS accepted, count(*) FILTER (WHERE status = 'REJECTED') AS rejected,
@@ -51,6 +66,7 @@ def create(body: schemas.CampaignCreate, p=Depends(deps.ADMINS), c=Depends(deps.
         if problems: raise HTTPException(422, {"preflight": problems})
         ind = t.execute("SELECT primary_industry_id AS i FROM tenants WHERE id = %s", (p.tenant_id,)).fetchone()["i"]  # admin-locked
         client_id = _resolve_client(t, p.tenant_id, body)
+        company_id = _resolve_company(t, body)
         icp = {"target_buyer_segments": body.target_buyer_segments, "target_keywords": body.target_keywords,
                "target_locations": body.target_locations, "target_lead_count": body.target_lead_count,
                "required_contact_fields": body.required_contact_fields, "client_offering": body.client_offering,
@@ -61,11 +77,11 @@ def create(body: schemas.CampaignCreate, p=Depends(deps.ADMINS), c=Depends(deps.
                **({"seed_sites": b2b_seeds.clean([r.model_dump() for r in body.seed_sites])} if body.seed_sites else {}),
                **({"worker_pool": "github"} if body.worker_pool == "github" else {})}
         cid = t.execute("""INSERT INTO campaigns (tenant_id, name, industry_id, campaign_mode, country_code, state_slug, city_slug,
-                           max_signal_age_days, exclusivity_days, allow_resignal, recipe, client_id, icp)
-                           VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s::jsonb) RETURNING id""",
+                           max_signal_age_days, exclusivity_days, allow_resignal, recipe, client_id, icp, client_company_id, target_leads)
+                           VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s::jsonb,%s,%s) RETURNING id""",
                         (p.tenant_id, body.name, ind, "B2C" if body.campaign_mode == "B2C" else "B2B", body.country_code, body.state_slug, body.city_slug,
                          body.max_signal_age_days, body.exclusivity_days, body.allow_resignal,
-                         json.dumps({"connectors": body.connectors}), client_id, json.dumps(icp))).fetchone()["id"]
+                         json.dumps({"connectors": body.connectors}), client_id, json.dumps(icp), company_id, _target(body))).fetchone()["id"]
         tok = sm.transition(t, cid, 0, "CREATED", "VALIDATING")
         credits.reserve_credits(t, p.tenant_id, cid, body.credits)
         tok = sm.transition(t, cid, tok, "VALIDATING", "RESERVED")
@@ -79,10 +95,12 @@ def create(body: schemas.CampaignCreate, p=Depends(deps.ADMINS), c=Depends(deps.
         return work(t)
 
 @router.get("")
-def list_(client: str | None = None, p=Depends(deps.ANY_ROLE), c=Depends(deps.conn)):
+def list_(client: str | None = None, company: str | None = Query(default=None, pattern="^[0-9a-fA-F-]{36}$"),
+          p=Depends(deps.ANY_ROLE), c=Depends(deps.conn)):
     with session.tenant_tx(c, p.tenant_id, p.role) as t:
         where, args = "", []
         if client: where, args = " WHERE client_id = %s", [client]
+        if company: where, args = where + (" AND" if where else " WHERE") + " client_company_id::text = %s", args + [company.lower()]
         rows = t.execute(f"SELECT {COLS} FROM campaigns{where} ORDER BY created_at DESC LIMIT 200", args).fetchall()
         return [{**r, **_counts(t, r["id"])} for r in rows]
 

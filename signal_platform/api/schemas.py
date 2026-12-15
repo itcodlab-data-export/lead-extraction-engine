@@ -26,6 +26,8 @@ class CampaignCreate(Strict):
     client_id: str | None = Field(default=None, min_length=36, max_length=36)
     client_name: str | None = Field(default=None, max_length=200)
     client_offering: str | None = Field(default=None, max_length=500)
+    client_company_id: str | None = Field(default=None, min_length=36, max_length=36)   # 012: the company this campaign works for
+    target_leads: int | None = Field(default=None, ge=10, le=1000)                     # 012: net-new verified leads goal (default 100)
     target_buyer_segments: list[str] = Field(default_factory=list, max_length=20)
     target_keywords: list[str] = Field(default_factory=list, max_length=30)
     target_locations: list[str] = Field(default_factory=list, max_length=30)
@@ -72,6 +74,19 @@ class PlanRequest(Strict):
 class ClientCreate(Strict):
     name: str = Field(min_length=1, max_length=200)
     offering: str | None = Field(default=None, max_length=500)
+
+class CompanyCreate(Strict):
+    name: str = Field(min_length=1, max_length=200)
+    industry: str | None = Field(default=None, max_length=80)
+    primary_city: str | None = Field(default=None, max_length=80)
+    notes: str | None = Field(default=None, max_length=2000)
+
+class CompanyPatch(Strict):
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    industry: str | None = Field(default=None, max_length=80)
+    primary_city: str | None = Field(default=None, max_length=80)
+    notes: str | None = Field(default=None, max_length=2000)
+    status: Literal["active", "archived"] | None = None
 
 class LeadPatch(Strict):
     crm_stage: Literal["New", "Contacted", "Qualified", "Won", "Lost"] | None = None

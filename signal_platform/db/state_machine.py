@@ -40,7 +40,7 @@ def touch(c, campaign_id, fencing_token, states=("RUNNING", "PAUSE_REQUESTED", "
     """Fencing check for item writes: proves this worker still owns the campaign. Returns the campaign row."""
     row = c.execute("""UPDATE campaigns SET updated_at = now() WHERE id = %s AND fencing_token = %s AND state = ANY(%s)
                        RETURNING id, tenant_id, industry_id, campaign_mode, exclusivity_days, b2b_company_lock_days, allow_resignal,
-                                 max_signal_age_days, country_code, state_slug, city_slug""",
+                                 max_signal_age_days, country_code, state_slug, city_slug, client_company_id""",
                     (campaign_id, fencing_token, list(states))).fetchone()
     if row is None: raise StaleFencing("stale fencing token")
     return row
