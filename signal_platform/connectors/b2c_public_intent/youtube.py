@@ -65,7 +65,9 @@ def search_queries(prof, rnd, n=3):
     phrases), local-development videos (metro, ring road) last: their comments are about traffic and news, rarely about buying."""
     city, assets = (prof["cities"] or [""])[0], prof["assets"] or [""]
     corr = list(prof.get("corridors") or ())
-    pool = [f"{city} {a} {b}" for a in assets[:2] for b in _amounts(prof)] + [f"{c} {city} {assets[0]}" for c in corr]
+    pool = [f"{city} {a} {b}" for a in assets[:2] for b in _amounts(prof)]
+    pool += [f"{c} {city} {a}" for a in assets[:2] for c in corr]   # F17: every locality with both main assets (was assets[0] only, so a Besa
+    # FLAT tour was never searched); the second asset's pass comes after the first, so the old order is kept
     pool += [f"{city} {t}" for t in prof.get("tours") or ()] + [f"{city} {assets[0]}"]
     pool += [f"{city} {d}" for d in dict.fromkeys(list(prof.get("dev") or ()) + list(DEV))]
     pool = [" ".join(dict.fromkeys(q.split())) for q in dict.fromkeys(pool) if q.strip()]
@@ -89,12 +91,15 @@ def _stats(s, vids):
 ORDERS = ("relevance", "viewCount", "date")    # viewCount finds the busy containers, where most buyer questions are asked
 BUSY = 50                                      # a container with this many comments or more is mined deeper
 VIDEOS = 15                                    # results per search: a search costs 100 units whatever maxResults is, so deeper ranks are free containers
+WINDOW_DAYS = 1095                             # F17: container videos up to 3 years old (was 1): an older busy plot tour still gets new buyer
+                                               # questions, and every comment keeps its own freshness gate
+PAGES, BUSY_EXTRA = 3, 5                       # F17: comment pages per container (1 unit each, was 2) and extra pages for a busy one (was 3)
 
 def discover_containers(s, prof, rnd, ok, videos=VIDEOS, searches=3):
     """Auto-container discovery: (status, [video]) for the campaign's own place + property videos (container_ok), each with its `comments`
     count, most comments first; zero-comment videos are dropped. Searches rotate relevance / viewCount / date over the buyer-first queries;
     videos.list (1 unit per 50 ids) gives the counts. When it fails every container is kept with an unknown count."""
-    after = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=365)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    after = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=WINDOW_DAYS)).strftime("%Y-%m-%dT%H:%M:%SZ")
     vids, code = {}, None
     for i, q in enumerate(search_queries(prof, rnd, searches)):
         if not ok(): break
@@ -108,16 +113,16 @@ def discover_containers(s, prof, rnd, ok, videos=VIDEOS, searches=3):
     found = [{**v, "comments": counts.get(v["id"])} for v in vids.values() if counts.get(v["id"], 1) > 0]
     return 200, sorted(found, key=lambda v: -(v["comments"] if v["comments"] is not None else 1))
 
-def collect(s, prof, rnd, ok, videos=VIDEOS, pages=2, searches=3):
+def collect(s, prof, rnd, ok, videos=VIDEOS, pages=PAGES, searches=3):
     """(status, posts): viewer comments (&lc= permalinks) from the discovered containers, busiest first; a busy container (BUSY+ comments)
-    gets 3 extra comment pages. Status 0 / 403 / 429 lets the waterfall move on."""
+    gets BUSY_EXTRA extra comment pages. Status 0 / 403 / 429 lets the waterfall move on."""
     if not key(): return None, []
     code, vids = discover_containers(s, prof, rnd, ok, videos, searches)
     if not vids: return code, []
     out = []
     for v in vids[:videos * searches]:
         tok = None
-        for _ in range(pages + (3 if (v.get("comments") or 0) >= BUSY else 0)):
+        for _ in range(pages + (BUSY_EXTRA if (v.get("comments") or 0) >= BUSY else 0)):
             if not ok(): break
             c, d = _get(s, "commentThreads", part="snippet", videoId=v["id"], maxResults=100, order="time", textFormat="plainText", **({"pageToken": tok} if tok else {}))
             if c != 200: break

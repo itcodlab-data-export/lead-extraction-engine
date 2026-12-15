@@ -138,6 +138,11 @@ def _checkpoint(conn, tid, cid, cp, redis):
         pass                                     # a checkpoint write never stops a run (next burst writes again)
     waves.mirror(redis, tid, cid, cp)
 
+def pool_ok(icp_row):
+    """F17: campaigns created with worker_pool=github run only on the GitHub Actions bulk worker (env SIGNAL_WORKER_POOL=github), so their
+    discovery calls leave from GitHub's addresses (Overpass / Reddit / free engines refuse the Render server). Every other campaign runs anywhere."""
+    return (icp_row or {}).get("worker_pool") != "github" or os.environ.get("SIGNAL_WORKER_POOL", "") == "github"
+
 def run_campaign(conn, tid, cid, token, worker_id="w1", redis=None):
     """Run one QUEUED campaign to a terminal (or PAUSED) state. Returns the final state, or None if it was not ours."""
     if not leases.acquire(conn, tid, cid, worker_id, "FAST", token): return None
@@ -146,6 +151,7 @@ def run_campaign(conn, tid, cid, token, worker_id="w1", redis=None):
             row = c.execute("SELECT recipe, icp, state_slug, city_slug FROM campaigns WHERE id = %s AND fencing_token = %s AND state = 'QUEUED'", (cid, token)).fetchone()
             hold = c.execute("SELECT id, reserved_amount FROM credit_holds WHERE campaign_id = %s AND status = 'ACTIVE' ORDER BY hold_version DESC LIMIT 1", (cid,)).fetchone()
             if row is None: return None
+            if not pool_ok(row["icp"]): return None                     # F17: a GitHub-pool campaign waits for a bulk worker shard
             cp = waves.load(c, cid)
             sm.transition(c, cid, token, "QUEUED", "RUNNING")
             journal.emit_event(c, tid, "campaign.running", {"resumed_wave": cp["current_wave"]} if cp else {}, cid)
@@ -159,7 +165,7 @@ def run_campaign(conn, tid, cid, token, worker_id="w1", redis=None):
         ctx = {"tid": tid, "cid": cid, "tok": token, "hold": hold["id"], "accepted": 0, "deadline": time.time() + waves.run_seconds(tgt, MAX_SEC), "target": tgt,
                "geo": {"state_slug": row["state_slug"], "city_slug": row["city_slug"]}, "locs": list(i.get("target_locations") or [])}
         plan = campaign_planner.plan(i, i.get("mode"), [n for n in names if n in ls.ICP_CONNECTORS], i.get("max_waves"), ctx["target"])
-        if not cp or cp.get("stop_reason"): cp = waves.fresh(plan["total_waves"])
+        if not cp or cp.get("stop_reason"): cp = waves.fresh(plan["total_waves"], cid)
         ctx["accepted"] = max(int(cp["accepted_count"]), _accepted_so_far(conn, tid, cid))   # resume: earlier waves' leads count
         any_ok, trk = False, progress.Tracker(redis, tid, cid, ctx["target"])
         for k, v in (cp.get("drop_reasons") or {}).items(): trk.drop(k, v)
@@ -197,7 +203,7 @@ def run_campaign(conn, tid, cid, token, worker_id="w1", redis=None):
                     wb = {**wi, "_pending": waves.pending_for(cp, name)} if name in ls.ICP_CONNECTORS else wi
                     trk.update("Discovering Queries", f"Wave {w + 1}/{cp['total_waves']}: {ctx['target'] - ctx['accepted']} leads still needed", force=True)
                     budget = max(1, min(waves.BURST_SEC, int(ctx["deadline"] - time.time())))
-                    for res in _items(conn, ctx, name, _stream(name, wb, trk, res_, waves.rnd(w, b), skip, budget), match, need):
+                    for res in _items(conn, ctx, name, _stream(name, wb, trk, res_, waves.rnd(w, b, cp["cursor_state"].get("offset")), skip, budget), match, need):
                         ctx["accepted"] += res.get("status") == "ACCEPTED"; rej += res.get("status") == "REJECTED"
                         if res.get("status") in ("REJECTED", "DUPLICATE_ITEM"): trk.drop(progress.REASON.get(res.get("reason") or res["status"]))
                         trk.update("Scoring Intent & Saving", f"Wave {w + 1}/{cp['total_waves']}: {ctx['accepted']} of {ctx['target']} leads saved",

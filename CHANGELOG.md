@@ -132,3 +132,4 @@ APPROVED-BY-FAIZ: 2026-11-26 PR4 protected files ok
 - 2026-12-14 Signal Slice F16: static OSM file seeds via a manual GitHub job and campaign seed_sites (docs/signal/STATE.md).
 - 2026-12-14 Signal Slice F16b: resumable OSM file download + Maharashtra mirror (docs/signal/STATE.md).
 - 2026-12-14 Signal Slice F16c: wider free OSM file seeds (docs/signal/STATE.md).
+- 2026-12-15 Signal Slice F17: query offset per campaign, YouTube plot+flat per locality, worker_pool=github (docs/signal/STATE.md).

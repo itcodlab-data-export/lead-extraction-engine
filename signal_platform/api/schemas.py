@@ -36,6 +36,7 @@ class CampaignCreate(Strict):
     container_urls: list[str] = Field(default_factory=list, max_length=20)
     container_rows: list["ContainerRow"] = Field(default_factory=list, max_length=200)
     seed_sites: list["SeedSite"] = Field(default_factory=list, max_length=1500)
+    worker_pool: Literal["api", "github"] = "api"     # F17: "github" = only the GitHub Actions bulk worker runs it
 
 class SeedSite(Strict):
     """F16: one business from the static OpenStreetMap file (its own public website); read and judged like any other site."""

@@ -58,7 +58,8 @@ def create(body: schemas.CampaignCreate, p=Depends(deps.ADMINS), c=Depends(deps.
                **({"industry_pack": body.industry_pack, "sub_niche": body.sub_niche} if body.industry_pack else {}),
                **({"container_urls": containers.clean_urls(body.container_urls)} if body.container_urls else {}),
                **({"container_rows": containers.clean_rows([r.model_dump() for r in body.container_rows])} if body.container_rows else {}),
-               **({"seed_sites": b2b_seeds.clean([r.model_dump() for r in body.seed_sites])} if body.seed_sites else {})}
+               **({"seed_sites": b2b_seeds.clean([r.model_dump() for r in body.seed_sites])} if body.seed_sites else {}),
+               **({"worker_pool": "github"} if body.worker_pool == "github" else {})}
         cid = t.execute("""INSERT INTO campaigns (tenant_id, name, industry_id, campaign_mode, country_code, state_slug, city_slug,
                            max_signal_age_days, exclusivity_days, allow_resignal, recipe, client_id, icp)
                            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s::jsonb) RETURNING id""",

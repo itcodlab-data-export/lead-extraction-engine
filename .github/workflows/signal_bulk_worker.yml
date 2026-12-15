@@ -54,6 +54,7 @@ jobs:
       CONTACT_LOCK_HMAC_KEY: ${{ secrets.CONTACT_LOCK_HMAC_KEY }}
       ERASURE_HMAC_KEY: ${{ secrets.ERASURE_HMAC_KEY }}
       SIGNAL_WORKER: "0"
+      SIGNAL_WORKER_POOL: "github"
       PYTHONUNBUFFERED: "1"
     steps:
       - uses: actions/checkout@v4
