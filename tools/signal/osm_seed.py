@@ -53,9 +53,11 @@ BRIEF = {"connectors": ["b2b_business_discovery"], "credits": 200, "campaign_mod
          "target_keywords": ["builder", "real estate developer", "architect", "interior designer", "construction company", "contractor"],
          "target_locations": ["Maharashtra", "Nagpur, Maharashtra", "Pune, Maharashtra", "Mumbai, Maharashtra", "Nashik, Maharashtra",
                               "Aurangabad, Maharashtra", "Thane, Maharashtra", "India"],
-         "target_lead_count": 100, "required_contact_fields": ["email", "website"], "industry_pack": "in_home_construction",
+         "target_lead_count": 100, "target_leads": 100, "required_contact_fields": ["email", "website"], "industry_pack": "in_home_construction",
          "sub_niche": "industry_b2b_suppliers"}
 LIVE = ("CREATED", "VALIDATING", "RESERVED", "QUEUED", "RUNNING", "")
+LIFECYCLE = ("RUNNING", "WAITING_QUOTA_AUTO_RESUME", "COMPLETED_GOAL_MET", "PAUSED", "EXHAUSTED_NEEDS_BROADER_SCOPE")   # logged as index+1 (0 = unknown)
+UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 
 def _tag_category(tags):
     return next((c for (k, v), c in TAGS.items() if tags.get(k) == v), None)
@@ -156,13 +158,16 @@ def _int(v):
     try: return int(v or 0)
     except (TypeError, ValueError): return 0
 
-def handoff(rows, token, call=_call, sleep=time.sleep, run_id="", wait_min=40):
-    """Runner token -> JWT -> one B2B campaign carrying the seeds -> numeric progress until it ends. Returns the exit code."""
+def handoff(rows, token, call=_call, sleep=time.sleep, run_id="", wait_min=40, company=""):
+    """Runner token -> JWT -> one goal-loop B2B campaign (target_leads 100, optional client company) carrying the seeds -> numeric progress
+    until its first cycle ends. Later cycles run on the API worker on their own (Slice 2 goal loop). Returns the exit code."""
     st, j = call("POST", "/v1/auth/runner", headers={"X-Signal-Runner-Token": token})
     if st != 200 or not j.get("access_token"):
         print(telemetry(auth_status=st)); return 1
     jwt = j["access_token"]
-    st, j = call("POST", "/v1/campaigns", jwt, {"name": f"OSM file B2B Maharashtra {run_id}".strip()[:200], **BRIEF, "seed_sites": rows})
+    co = str(company or "").strip().lower()
+    extra = {"client_company_id": co} if UUID_RE.match(co) else {}
+    st, j = call("POST", "/v1/campaigns", jwt, {"name": f"OSM file B2B Maharashtra {run_id}".strip()[:200], **BRIEF, **extra, "seed_sites": rows})
     if st != 201 or not j.get("id"):
         print(telemetry(campaign_status=st)); return 1
     print(telemetry(batches_posted=1, seeds_posted=len(rows)))
@@ -176,7 +181,12 @@ def handoff(rows, token, call=_call, sleep=time.sleep, run_id="", wait_min=40):
                             contacts=_int(f.get("contacts_found")), leads_saved=_int(f.get("leads_accepted")), leads_rejected=_int(f.get("leads_rejected"))))
             if str(p.get("state") or "") not in LIVE: break
         if time.time() > end: break
-    print(telemetry(done=1, leads_saved=_int(f.get("leads_accepted")), leads_rejected=_int(f.get("leads_rejected"))))
+    st, g = call("GET", f"/v1/campaigns/{cid}", jwt)
+    goal = (g or {}).get("goal") or {} if st == 200 else {}
+    life = str(goal.get("lifecycle_state") or "")
+    print(telemetry(done=1, leads_saved=_int(f.get("leads_accepted")), leads_rejected=_int(f.get("leads_rejected")),
+                    net_new=_int(goal.get("net_new_verified_leads")), target=_int(goal.get("target_leads")),
+                    lifecycle=LIFECYCLE.index(life) + 1 if life in LIFECYCLE else 0, company_set=int(bool(extra))))
     return 0
 
 def extract(pbf, work):
@@ -201,7 +211,7 @@ def main(argv=None):
         token = os.environ.get("SIGNAL_RUNNER_TOKEN", "").strip()
         if len(token) < 32:
             print(telemetry(token_present=0)); return 1
-        return handoff(rows, token, run_id=os.environ.get("GITHUB_RUN_ID", ""))
+        return handoff(rows, token, run_id=os.environ.get("GITHUB_RUN_ID", ""), company=os.environ.get("COMPANY_ID", ""))
     except subprocess.CalledProcessError as e:
         print(telemetry(osmium_exit=_int(e.returncode))); return 1
     except Exception:

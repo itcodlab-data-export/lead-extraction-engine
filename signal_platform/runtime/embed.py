@@ -1,9 +1,9 @@
 """Embedded worker loop (SIG-06/10/12): runs inside the API process so no extra Render service is needed.
-Each tick: watchdog sweep (every 60s) -> refill fair queue -> run one campaign -> publish outbox to Redis. Errors never kill
+Each tick: watchdog sweep + due goal-loop requeue (every 60s) -> refill fair queue -> run one campaign -> publish outbox to Redis. Errors never kill
 the loop and are logged by type only (no DSN, no PII). Off when SIGNAL_WORKER=0 or under SIGNAL_TESTS=1."""
 import logging, os, threading, time, uuid
 from signal_platform.db import session
-from signal_platform.runtime import fair_queue, scheduler, runner, watchdog, outbox, reaper
+from signal_platform.runtime import fair_queue, scheduler, runner, watchdog, outbox, reaper, goal_loop
 
 log = logging.getLogger("signal.worker")
 TICK_SEC = int(os.environ.get("SIGNAL_WORKER_TICK_SEC", "10"))
@@ -13,7 +13,7 @@ def enabled():
 
 def tick(conn, redis, queue, worker_id, sweep=False):
     """One loop iteration. Returns the final state of the campaign it ran, or None."""
-    if sweep: watchdog.sweep(conn); reaper.sweep(conn)
+    if sweep: watchdog.sweep(conn); reaper.sweep(conn); goal_loop.resume_due(conn)   # Slice 2: requeue parked goal campaigns that are due
     if len(queue) == 0: scheduler.refill(conn, queue)
     job, state = queue.pop(), None
     if job:

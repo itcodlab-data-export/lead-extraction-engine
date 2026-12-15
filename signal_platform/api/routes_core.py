@@ -25,9 +25,10 @@ def runner_auth(x_signal_runner_token: str | None = Header(default=None), c=Depe
     """Headless runner: X-Signal-Runner-Token -> 60-minute JWT for the one configured tenant. Same 401 for every failure."""
     cfg = runner_token.config()
     if cfg is None or not runner_token.matches(x_signal_runner_token): raise HTTPException(401, "invalid runner token")
-    tid, login = cfg
+    tid, (kind, who) = cfg
     with session.tenant_tx(c, tid, "SYSTEM") as t:
-        u = t.execute("SELECT id, role FROM users WHERE login = %s", (login,)).fetchone()
+        if kind == "login": u = t.execute("SELECT id, role FROM users WHERE login = %s AND tenant_id = %s", (who, tid)).fetchone()
+        else: u = t.execute("SELECT id, role FROM users WHERE id = %s AND tenant_id = %s", (who, tid)).fetchone()
     if not u: raise HTTPException(401, "invalid runner token")
     return {"access_token": jwt_auth.issue(u["id"], tid, u["role"], ttl_minutes=runner_token.TTL_MIN, kind="runner"),
             "token_type": "bearer", "role": u["role"], "tenant_id": tid, "expires_in": runner_token.TTL_MIN * 60}

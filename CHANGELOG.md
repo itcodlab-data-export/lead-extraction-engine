@@ -134,3 +134,5 @@ APPROVED-BY-FAIZ: 2026-11-26 PR4 protected files ok
 - 2026-12-14 Signal Slice F16c: wider free OSM file seeds (docs/signal/STATE.md).
 - 2026-12-15 Signal Slice F17: query offset per campaign, YouTube plot+flat per locality, worker_pool=github (docs/signal/STATE.md).
 - 2026-12-15 Signal Hardcore Slice 1: client companies + per-company cross-campaign dedup, migration 012 (docs/signal/STATE.md).
+- 2026-12-15 Signal Slice F16d: runner user by id (docs/signal/STATE.md).
+- 2026-12-15 Signal Hardcore Slice 2: 100-goal loop with quota auto-resume, run-next-wave, migration 013 (docs/signal/STATE.md).
